@@ -1,0 +1,282 @@
+import math
+
+import cv2
+import numpy as np
+
+import SimpleITK as sitk
+from common.segmentation import mask_generator
+
+
+def get_img_arr(path):
+    image = sitk.ReadImage(path)
+    img_arr = sitk.GetArrayFromImage(image)[0]
+    return img_arr
+
+
+def apply_window_level(image, window_width=400, window_level=20):
+    min_val = window_level - (window_width / 2)
+    max_val = window_level + (window_width / 2)
+
+    windowed_image = np.clip(image, min_val, max_val)
+
+    windowed_image = ((windowed_image - min_val) / (max_val - min_val)) * 255.0
+    windowed_image = windowed_image.astype(np.uint8)
+
+    return windowed_image
+
+
+def regular_threshold(img):
+    blurred = cv2.GaussianBlur(img, (5, 5), 0)
+    _, th = cv2.threshold(blurred, 250, 255, cv2.THRESH_BINARY)
+    return th
+
+
+def canny_threshold(img):
+    blurred = cv2.GaussianBlur(img, (5, 5), 0)
+    edges = cv2.Canny(blurred, 250, 255)
+
+    kernel = np.ones((5, 5), np.uint8)
+    img = cv2.dilate(edges, kernel, iterations=1)
+    return img
+
+
+def top_most_contour(contours):
+    top_cont = contours[0]
+    top_point = np.array([1000, 1000])
+    for cont in contours:
+        for pt in cont.squeeze(1):
+            if pt[1] < top_point[1]:
+                top_cont = cont
+                top_point = pt
+
+    return tuple(top_point)
+
+
+def left_most_contour(contours, tp_pt):
+    img_size = 512
+    lt_ct = contours[0]
+    lt_pt = np.array([img_size, img_size])
+    min_dist = np.sqrt(img_size**2 + img_size**2)
+    for cont in contours:
+        for pt in cont.squeeze(1):
+            dist = np.sqrt((pt[0]) ** 2 + (pt[1]) ** 2)
+            dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
+            if dist < min_dist and dist_tp > 100:
+                min_dist = dist
+                lt_ct = cont
+                lt_pt = pt
+    return tuple(lt_pt)
+
+
+def right_most_contour(contours, tp_pt):
+    img_size = 512
+    rt_ct = contours[0]
+    rt_pt = np.array([img_size, img_size])
+    min_dist = np.sqrt(img_size**2 + img_size**2)
+    for cont in contours:
+        for pt in cont.squeeze(1):
+            dist = np.sqrt((img_size - pt[0]) ** 2 + (pt[1]) ** 2)
+            dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
+            if dist < min_dist and dist_tp > 100:
+                min_dist = dist
+                rt_ct = cont
+                rt_pt = pt
+
+    return tuple(rt_pt)
+
+
+def mark_bones(bone_thresh, src, color, verbose=False):
+    eval_dict = {}
+
+    # Find contours
+    contours, _ = cv2.findContours(
+        bone_thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+    )
+
+    if len(src.shape) == 2:
+        src_rgb = cv2.cvtColor(src, cv2.COLOR_GRAY2RGB)
+    else:
+        src_rgb = src
+
+    if len(contours) == 0:
+        return src_rgb, {}
+
+    # Assume the topmost, leftmost, and rightmost pieces have unique positions
+    top_point = top_most_contour(contours)
+    left_point = left_most_contour(contours, top_point)
+    right_point = right_most_contour(contours, top_point)
+
+    eval_dict["points"] = (top_point, left_point, right_point)
+
+    colors = {"green": (0, 255, 0), "red": (255, 0, 0), "blue": (0, 0, 255)}
+
+    # Draw lines from the top center to left and right centers
+    if top_point and left_point:
+        cv2.line(src_rgb, top_point, left_point, colors[color], 2)
+
+    if top_point and right_point:
+        cv2.line(src_rgb, top_point, right_point, colors[color], 2)
+
+    if right_point and left_point:
+        cv2.line(src_rgb, left_point, right_point, colors[color], 2)
+
+    # Calculate lengths of the lines
+    def calculate_distance(pt1, pt2):
+        return math.sqrt((pt1[0] - pt2[0]) ** 2 + (pt1[1] - pt2[1]) ** 2)
+
+    if top_point and left_point and right_point:
+        eval_dict["length_left"] = calculate_distance(top_point, left_point)
+        eval_dict["length_right"] = calculate_distance(top_point, right_point)
+        eval_dict["ratio"] = (
+            eval_dict["length_left"] / eval_dict["length_right"]
+            if eval_dict["length_right"] != 0
+            else float("inf")
+        )
+
+        # Calculate angle between the lines
+        vector_left = (left_point[0] - top_point[0], left_point[1] - top_point[1])
+        vector_right = (right_point[0] - top_point[0], right_point[1] - top_point[1])
+
+        dot_product = (vector_left[0] * vector_right[0]) + (
+            vector_left[1] * vector_right[1]
+        )
+        magnitude_left = math.sqrt(vector_left[0] ** 2 + vector_left[1] ** 2)
+        magnitude_right = math.sqrt(vector_right[0] ** 2 + vector_right[1] ** 2)
+
+        #         if magnitude_left != 0 and magnitude_right != 0:
+        #             cos_angle = dot_product / (magnitude_left * magnitude_right)
+        #             eval_dict['angle'] = math.degrees(math.acos(cos_angle))
+        #         else:
+        #             angle = 0.0
+        if verbose:
+            print(f"{'-'*10} {color} {'-'*10}")
+            print(f"Length of left leg: {eval_dict['length_left']:0.2f}")
+            print(f"Length of right leg: {eval_dict['length_right']:0.2f}")
+            print(f"Ratio of lengths (left/right): {eval_dict['ratio']:0.2f}")
+    #             print(f"Angle between the legs: {eval_dict['angle']:0.2f}\n")
+
+    return src_rgb, eval_dict
+
+
+def calculate_triangle_area(pt1, pt2, pt3):
+    x1, y1 = pt1
+    x2, y2 = pt2
+    x3, y3 = pt3
+
+    area = 0.5 * abs(x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2))
+    return area
+
+
+def ratio_is_fine(ratio):
+    return ratio > 0.9 and ratio < 1.1
+
+
+def good_slice(eval_dict_regular, eval_dict_canny):
+    ok = False
+    area_ratio = calculate_triangle_area(
+        *eval_dict_regular["points"]
+    ) / calculate_triangle_area(*eval_dict_canny["points"])
+    if ratio_is_fine(eval_dict_regular["ratio"]) and ratio_is_fine(
+        eval_dict_canny["ratio"]
+    ):
+        ok = area_ratio >= 1.2
+
+    return ok, area_ratio
+
+
+def base_point(nose_tip, left_bone, right_bone):
+    x_base = (left_bone[0] + right_bone[0]) // 2
+    y_base = left_bone[1] + right_bone[1] - nose_tip[1] + 30
+
+    return (x_base, y_base)
+
+
+def get_left_link(left_eye, left_bone):
+    x_link = left_eye[0]
+    y_link = 2 * left_bone[1] - left_eye[1]
+    return (x_link, y_link)
+
+
+def get_right_link(right_eye, right_bone):
+    x_link = right_eye[0]
+    y_link = 2 * right_bone[1] - right_eye[1]
+    return (x_link, y_link)
+
+
+def filter_eye_region(regular_dict, canny_dict, img):
+    bone_mask = regular_threshold(img)
+    bone_mask = cv2.bitwise_not(bone_mask)
+
+    left_bone = regular_dict["points"][1]
+    left_eye = canny_dict["points"][1]
+    nose_tip = canny_dict["points"][0]
+    right_bone = regular_dict["points"][2]
+    right_eye = canny_dict["points"][2]
+    base = base_point(nose_tip, left_bone, right_bone)
+    left_link = get_left_link(left_eye, left_bone)
+    right_link = get_right_link(right_eye, right_bone)
+
+    # Define the points of the polygon
+    points = np.array(
+        [
+            left_eye,
+            nose_tip,
+            right_eye,
+            right_bone,
+            right_link,
+            base,
+            left_link,
+            left_bone,
+        ],
+        dtype=np.int32,
+    )
+
+    # Create a mask image
+    mask = np.zeros_like(img)
+
+    # Fill the polygon
+    cv2.fillPoly(mask, [points], 255)
+
+    # Apply the mask to the original image
+    masked_img = cv2.bitwise_and(img, mask) * bone_mask
+
+    return masked_img
+
+
+def adaptive_threshold(img):
+    blurred = cv2.GaussianBlur(img, (7, 7), 0)
+    th = cv2.adaptiveThreshold(
+        img, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 11, 2
+    )
+
+    return th
+
+
+def detect_circles(gray, img):
+    gray = cv2.GaussianBlur(gray, (5, 5), 0)
+    src = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+
+    rows = gray.shape[0]
+    circles = cv2.HoughCircles(
+        gray,
+        cv2.HOUGH_GRADIENT,
+        1,
+        rows / 4,
+        param1=50,
+        param2=30,
+        minRadius=20,
+        maxRadius=50,
+    )
+
+    if circles is not None:
+        circles = np.uint16(np.around(circles))
+        for c in circles[0, :]:
+            center_x, center_y, radius = c
+            center = (center_x, center_y)
+            cv2.circle(src, center, 1, (0, 100, 100), 3)  # center
+            cv2.circle(src, center, radius, (255, 0, 255), 3)  # outline
+
+        print("Number of circles: ", len(circles[0, :]))
+    return src, circles
+
+
