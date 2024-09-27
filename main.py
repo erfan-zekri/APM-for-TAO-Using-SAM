@@ -1,8 +1,10 @@
 from processor import process
+from common.load_data import load_dataframe
 
 
 def main():
-    process(21, 400, 20)
+    _, serie_df = load_dataframe()
+    process(serie_df, 21, 400, 20)
 
 
 if __name__ == "__main__":
