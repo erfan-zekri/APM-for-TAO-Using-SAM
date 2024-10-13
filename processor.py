@@ -1,0 +1,135 @@
+from matplotlib import pyplot as plt
+import numpy as np
+
+from common.utils import (
+    get_img_arr,
+    apply_window_level,
+    regular_threshold,
+    canny_threshold,
+    mark_bones,
+    good_slice,
+    filter_eye_region,
+    adaptive_threshold,
+    detect_circles,
+)
+from common.segmentation import (
+    sam_segment_auto,
+    sam_segment_manual_point,
+    sam_segment_manual_points_rectangle,
+)
+
+
+def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_level):
+    img_path = serie_df.iloc[slider_idx_images]["Path"]
+    img_view = serie_df.iloc[slider_idx_images]["View"]
+    img = get_img_arr(img_path)
+
+    fig, axs = plt.subplots(7, 2, figsize=(20, 80))
+
+    # Original image
+    img = apply_window_level(img, slider_idx_win_width, slider_idx_win_level)
+    axs[0, 0].imshow(img, cmap="gray")
+    axs[0, 0].set_title(f"{img_view} | {serie_df['Group'].iloc[0]}")
+
+    # Applying regular threshold
+    regular_thresh = regular_threshold(img)
+    axs[0, 1].imshow(regular_thresh, cmap="gray")
+    axs[0, 1].set_title("Regular Threshold")
+
+    # Applying canny threshold
+    canny_thresh = canny_threshold(img)
+    axs[1, 0].imshow(canny_thresh, cmap="gray")
+    axs[1, 0].set_title("Canny Threshold")
+
+    # Drawing bone lines
+    img_draw, eval_dict_regular = mark_bones(regular_thresh, img, "green", True)
+    img_draw, eval_dict_canny = mark_bones(canny_thresh, img_draw, "red", True)
+    ok, area_ratio = good_slice(eval_dict_regular, eval_dict_canny)
+    axs[1, 1].imshow(img_draw, cmap="gray")
+    axs[1, 1].set_title(
+        f"{'Good Slice' if ok else 'Bad Slice'} | Area Ratio: {area_ratio : 0.2f}",
+        fontsize=9,
+    )
+
+    # Filter all eye region
+    if ok:
+        eye_region = filter_eye_region(eval_dict_regular, eval_dict_canny, img)
+        axs[2, 0].imshow(eye_region, cmap="gray")
+        axs[2, 0].set_title("Eye Region")
+
+        # Applying Adaptive threshold
+        adaptive_thresh = adaptive_threshold(img)
+        axs[2, 1].imshow(adaptive_thresh, cmap="gray")
+        axs[2, 1].set_title("Adaptive")
+
+        # Circle Detection
+        circle_img, circles = detect_circles(eye_region, eye_region)
+        axs[3, 0].imshow(circle_img, cmap="gray")
+        axs[3, 0].set_title("Circle Detection")
+
+        # SAM (Auto)
+        sam_segment_auto(eye_region, axs[3, 1])
+
+        # SAM (Manual-Point) Left
+        input_points_left = np.array(
+            [[center_x, center_y] for center_x, center_y, _ in circles[0, :1]]
+        )
+        input_labels_left = np.array([1 for i, (_, _, _) in enumerate(circles[0, :1])])
+        sam_segment_manual_point(
+            eye_region, input_points_left, input_labels_left, axs[4, 0]
+        )
+
+        # SAM (Manual-Point) Right
+        input_points_right = np.array(
+            [[center_x, center_y] for center_x, center_y, _ in circles[0, 1:]]
+        )
+        input_labels_right = np.array([1 for i, (_, _, _) in enumerate(circles[0, 1:])])
+        sam_segment_manual_point(
+            eye_region, input_points_right, input_labels_right, axs[4, 1]
+        )
+
+        # SAM (Manual-Rectangle) Left
+        center_x, center_y, radius = circles[0, 0]
+        input_box_left = np.array(
+            [center_x - radius, center_y - radius, center_x + radius, center_y + radius]
+        )  # xyxy
+        sam_segment_manual_points_rectangle(
+            eye_region, None, None, input_box_left, axs[5, 0]
+        )
+
+        # SAM (Manual-Rectangle) Right
+        center_x, center_y, radius = circles[0, 1]
+        input_box_right = np.array(
+            [center_x - radius, center_y - radius, center_x + radius, center_y + radius]
+        )
+        sam_segment_manual_points_rectangle(
+            eye_region, None, None, input_box_right, axs[5, 1]
+        )
+
+        # Sam (Manual-Point-Rectangle) Left
+        sam_segment_manual_points_rectangle(
+            eye_region, input_points_left, input_labels_left, input_box_left, axs[6, 0]
+        )
+
+        # Sam (Manual-Point-Rectangle) Right
+        sam_segment_manual_points_rectangle(
+            eye_region,
+            input_points_right,
+            input_labels_right,
+            input_box_right,
+            axs[6, 1],
+        )
+    else:
+        axs[2, 0].remove()
+        axs[2, 1].remove()
+        axs[3, 0].remove()
+        axs[3, 1].remove()
+        axs[4, 0].remove()
+        axs[4, 1].remove()
+        axs[5, 0].remove()
+        axs[5, 1].remove()
+        axs[6, 0].remove()
+        axs[6, 1].remove()
+
+    plt.show()
+    plt.waitforbuttonpress()
