@@ -11,6 +11,7 @@ from common.utils import (
     filter_eye_region,
     adaptive_threshold,
     detect_circles,
+    order_left_right_eyes,
 )
 from common.segmentation import (
     sam_segment_auto,
@@ -66,24 +67,27 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
         circle_img, circles = detect_circles(eye_region, eye_region)
         axs[3, 0].imshow(circle_img, cmap="gray")
         axs[3, 0].set_title("Circle Detection")
+        
+        # Order Circles to First: Left, Second: Right
+        circles = order_left_right_eyes(circles)
 
         # SAM (Auto)
         sam_segment_auto(eye_region, axs[3, 1])
 
         # SAM (Manual-Point) Left
         input_points_left = np.array(
-            [[center_x, center_y] for center_x, center_y, _ in circles[0, :1]]
+            [[center_x, center_y] for center_x, center_y, _ in [circles[0, 0]]]
         )
-        input_labels_left = np.array([1 for i, (_, _, _) in enumerate(circles[0, :1])])
+        input_labels_left = np.array([1 for i, (_, _, _) in enumerate([circles[0, 0]])])
         sam_segment_manual_point(
             eye_region, input_points_left, input_labels_left, axs[4, 0]
         )
 
         # SAM (Manual-Point) Right
         input_points_right = np.array(
-            [[center_x, center_y] for center_x, center_y, _ in circles[0, 1:]]
+            [[center_x, center_y] for center_x, center_y, _ in [circles[0, 1]]]
         )
-        input_labels_right = np.array([1 for i, (_, _, _) in enumerate(circles[0, 1:])])
+        input_labels_right = np.array([1 for i, (_, _, _) in enumerate([circles[0, 1]])])
         sam_segment_manual_point(
             eye_region, input_points_right, input_labels_right, axs[4, 1]
         )
