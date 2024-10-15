@@ -279,4 +279,15 @@ def detect_circles(gray, img):
         print("Number of circles: ", len(circles[0, :]))
     return src, circles
 
-
+def order_left_right_eyes(circles):
+    first_circle_x = int(circles[0, 0, 0])
+    second_circle_x = int(circles[0, 1, 0])
+    
+    if first_circle_x > second_circle_x:
+        # It must change
+        tmp = circles[0, 0].copy()
+        circles[0, 0] = circles[0, 1]
+        circles[0, 1] = tmp
+    
+    return circles 
+    
