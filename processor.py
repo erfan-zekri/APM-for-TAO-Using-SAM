@@ -136,4 +136,3 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
         axs[6, 1].remove()
 
     plt.show()
-    plt.waitforbuttonpress()
