@@ -79,7 +79,7 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
             [[center_x, center_y] for center_x, center_y, _ in [circles[0, 0]]]
         )
         input_labels_left = np.array([1 for i, (_, _, _) in enumerate([circles[0, 0]])])
-        sam_segment_manual_point(
+        left_eye_masks, left_eye_scores = sam_segment_manual_point(
             eye_region, input_points_left, input_labels_left, axs[4, 0]
         )
 
@@ -88,7 +88,7 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
             [[center_x, center_y] for center_x, center_y, _ in [circles[0, 1]]]
         )
         input_labels_right = np.array([1 for i, (_, _, _) in enumerate([circles[0, 1]])])
-        sam_segment_manual_point(
+        right_eye_masks, righ_eye_scores = sam_segment_manual_point(
             eye_region, input_points_right, input_labels_right, axs[4, 1]
         )
 
@@ -136,3 +136,5 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
         axs[6, 1].remove()
 
     plt.show()
+    
+    return left_eye_masks, left_eye_scores, right_eye_masks, righ_eye_scores, eval_dict_regular
