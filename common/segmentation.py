@@ -98,6 +98,8 @@ def sam_segment_manual_point(img, points: np.array, labels: np.array, ax):
         show_mask(mask, ax)
         show_points(points, labels, ax)
         ax.set_title(f"SAM (Manual-Point)-> Mask {i+1}, Score: {score:.3f}")
+        
+    return masks, scores
 
 
 def show_box(box, ax):
