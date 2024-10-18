@@ -291,3 +291,24 @@ def order_left_right_eyes(circles):
     
     return circles 
     
+def far_low_point(mask: np.ndarray):
+    # Find indices where mask is True
+    true_indices = np.argwhere(mask)
+
+    # Find the index with the maximum y (the last row)
+    # Assuming y corresponds to the second axis (row) and x to the first axis (column)
+    lowest_point = true_indices[true_indices[:, 0].argmax()]
+
+    # Extract (x, y) coordinates
+    return lowest_point[1], lowest_point[0]  # (x, y) format
+
+
+def point_line_distance(x1, y1, x2, y2, xp, yp):
+    # Calculate the numerator and denominator separately for clarity
+    numerator = abs((y2 - y1) * xp - (x2 - x1) * yp + x2 * y1 - y2 * x1)
+    denominator = math.sqrt((y2 - y1)**2 + (x2 - x1)**2)
+    
+    # Calculate the distance
+    distance = numerator / denominator
+    
+    return distance
