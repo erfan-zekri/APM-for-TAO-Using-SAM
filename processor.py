@@ -12,12 +12,15 @@ from common.utils import (
     adaptive_threshold,
     detect_circles,
     order_left_right_eyes,
+    far_low_point,
+    point_line_distance,
 )
 from common.segmentation import (
     sam_segment_auto,
     sam_segment_manual_point,
     sam_segment_manual_points_rectangle,
 )
+from common.functions import point_line_distance_show
 
 
 def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_level):
@@ -25,7 +28,7 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
     img_view = serie_df.iloc[slider_idx_images]["View"]
     img = get_img_arr(img_path)
 
-    fig, axs = plt.subplots(7, 2, figsize=(20, 80))
+    fig, axs = plt.subplots(8, 2, figsize=(20, 90))
 
     # Original image
     img = apply_window_level(img, slider_idx_win_width, slider_idx_win_level)
@@ -67,7 +70,7 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
         circle_img, circles = detect_circles(eye_region, eye_region)
         axs[3, 0].imshow(circle_img, cmap="gray")
         axs[3, 0].set_title("Circle Detection")
-        
+
         # Order Circles to First: Left, Second: Right
         circles = order_left_right_eyes(circles)
 
@@ -87,9 +90,45 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
         input_points_right = np.array(
             [[center_x, center_y] for center_x, center_y, _ in [circles[0, 1]]]
         )
-        input_labels_right = np.array([1 for i, (_, _, _) in enumerate([circles[0, 1]])])
+        input_labels_right = np.array(
+            [1 for i, (_, _, _) in enumerate([circles[0, 1]])]
+        )
         right_eye_masks, righ_eye_scores = sam_segment_manual_point(
             eye_region, input_points_right, input_labels_right, axs[4, 1]
+        )
+
+        # draw far low point of left eye
+        left_eye_far_low_x, left_eye_far_low_y = far_low_point(left_eye_masks[0])
+        axs[4, 0].scatter(left_eye_far_low_x, left_eye_far_low_y, c="red")
+        # draw far low point of right eye
+        right_eye_far_low_x, right_eye_far_low_y = far_low_point(right_eye_masks[0])
+        axs[4, 1].scatter(right_eye_far_low_x, right_eye_far_low_y, c="red")
+
+        horizontal_point1 = eval_dict_regular["points"][1]
+        horizontal_point2 = eval_dict_regular["points"][2]
+
+        # Distance between left eye point and line
+        left_eye_point_distance = point_line_distance_show(
+            img_draw,
+            horizontal_point1,
+            horizontal_point2,
+            left_eye_far_low_x,
+            left_eye_far_low_y,
+            left_eye_masks[0],
+            axs[5, 0],
+            "Left",
+        )
+
+        # Distance between right eye point and line
+        right_eye_point_distance = point_line_distance_show(
+            img_draw,
+            horizontal_point1,
+            horizontal_point2,
+            right_eye_far_low_x,
+            right_eye_far_low_y,
+            right_eye_masks[0],
+            axs[5, 1],
+            "Right",
         )
 
         # SAM (Manual-Rectangle) Left
@@ -98,7 +137,7 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
             [center_x - radius, center_y - radius, center_x + radius, center_y + radius]
         )  # xyxy
         sam_segment_manual_points_rectangle(
-            eye_region, None, None, input_box_left, axs[5, 0]
+            eye_region, None, None, input_box_left, axs[6, 0]
         )
 
         # SAM (Manual-Rectangle) Right
@@ -107,12 +146,12 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
             [center_x - radius, center_y - radius, center_x + radius, center_y + radius]
         )
         sam_segment_manual_points_rectangle(
-            eye_region, None, None, input_box_right, axs[5, 1]
+            eye_region, None, None, input_box_right, axs[6, 1]
         )
 
         # Sam (Manual-Point-Rectangle) Left
         sam_segment_manual_points_rectangle(
-            eye_region, input_points_left, input_labels_left, input_box_left, axs[6, 0]
+            eye_region, input_points_left, input_labels_left, input_box_left, axs[7, 0]
         )
 
         # Sam (Manual-Point-Rectangle) Right
@@ -121,7 +160,7 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
             input_points_right,
             input_labels_right,
             input_box_right,
-            axs[6, 1],
+            axs[7, 1],
         )
     else:
         axs[2, 0].remove()
@@ -134,7 +173,15 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
         axs[5, 1].remove()
         axs[6, 0].remove()
         axs[6, 1].remove()
+        axs[7, 0].remove()
+        axs[7, 1].remove()
 
     plt.show()
-    
-    return left_eye_masks, left_eye_scores, right_eye_masks, righ_eye_scores, eval_dict_regular
+
+    return (
+        left_eye_masks,
+        left_eye_scores,
+        right_eye_masks,
+        righ_eye_scores,
+        eval_dict_regular,
+    )
