@@ -14,6 +14,8 @@ from common.utils import (
     order_left_right_eyes,
     far_low_point,
     point_line_distance,
+    check_circles,
+    is_circle,
 )
 from common.segmentation import (
     sam_segment_auto,
@@ -21,6 +23,45 @@ from common.segmentation import (
     sam_segment_manual_points_rectangle,
 )
 from common.functions import point_line_distance_show
+from common.classes import Eye
+
+
+def pre_process(
+    serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_level
+):
+    img_path = serie_df.iloc[slider_idx_images]["Path"]
+    img = get_img_arr(img_path)
+
+    # Original image
+    img = apply_window_level(img, slider_idx_win_width, slider_idx_win_level)
+
+    # Applying regular threshold
+    regular_thresh = regular_threshold(img)
+
+    # Applying canny threshold
+    canny_thresh = canny_threshold(img)
+
+    # Drawing bone lines
+    img_draw, eval_dict_regular = mark_bones(regular_thresh, img, "green", True)
+    img_draw, eval_dict_canny = mark_bones(
+        canny_thresh, img_draw, "red", True, bone=eval_dict_regular["points"][0]
+    )
+
+    # Filter all eye region
+    eye_region = filter_eye_region(eval_dict_regular, eval_dict_canny, img)
+
+    # Circle Detection
+    circle_img, circles = detect_circles(eye_region, eye_region)
+
+    # Check circles
+    circles: list[Eye] = check_circles(eye_region, circles)
+
+    return circles
+
+
+def do_pre_process(serie_df, slider_idx_win_width, slider_idx_win_level, counter):
+    for i in range(counter):
+        circles = pre_process(serie_df, i, slider_idx_win_width, slider_idx_win_level)
 
 
 def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_level):
@@ -47,7 +88,9 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
 
     # Drawing bone lines
     img_draw, eval_dict_regular = mark_bones(regular_thresh, img, "green", True)
-    img_draw, eval_dict_canny = mark_bones(canny_thresh, img_draw, "red", True)
+    img_draw, eval_dict_canny = mark_bones(
+        canny_thresh, img_draw, "red", True, bone=eval_dict_regular["points"][0]
+    )
     ok, area_ratio = good_slice(eval_dict_regular, eval_dict_canny)
     axs[1, 1].imshow(img_draw, cmap="gray")
     axs[1, 1].set_title(
@@ -56,20 +99,30 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
     )
 
     # Filter all eye region
-    if ok:
-        eye_region = filter_eye_region(eval_dict_regular, eval_dict_canny, img)
-        axs[2, 0].imshow(eye_region, cmap="gray")
-        axs[2, 0].set_title("Eye Region")
+    eye_region = filter_eye_region(eval_dict_regular, eval_dict_canny, img)
+    axs[2, 0].imshow(eye_region, cmap="gray")
+    axs[2, 0].set_title("Eye Region")
 
+    # Circle Detection
+    circle_img, circles = detect_circles(eye_region, eye_region)
+    axs[3, 0].imshow(circle_img, cmap="gray")
+    axs[3, 0].set_title("Circle Detection")
+
+    # Check circles
+    circles: list[Eye] = check_circles(eye_region, circles)
+
+    # Check masks
+    for circle in circles:
+        is_circle_, _ = is_circle(circle.mask, threshold=0.8)
+        circle.set_is_circle(is_circle_)
+
+    if ok:
         # Applying Adaptive threshold
         adaptive_thresh = adaptive_threshold(img)
         axs[2, 1].imshow(adaptive_thresh, cmap="gray")
         axs[2, 1].set_title("Adaptive")
 
-        # Circle Detection
-        circle_img, circles = detect_circles(eye_region, eye_region)
-        axs[3, 0].imshow(circle_img, cmap="gray")
-        axs[3, 0].set_title("Circle Detection")
+        # if circles is None:
 
         # Order Circles to First: Left, Second: Right
         circles = order_left_right_eyes(circles)
