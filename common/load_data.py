@@ -6,8 +6,10 @@ import numpy as np
 import tqdm
 
 
-def get_all_image_paths():
-    root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive"
+def get_all_image_paths(root_path=None):
+    if not root_path:
+        root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive"
+
     all_paths = glob(f"{root_path}/**/*.dcm", recursive=True)
 
     print(f"All Images: {len(all_paths)}")
@@ -50,10 +52,11 @@ def get_orientation(dc):
         return "Sagittal"
 
 
-def load_all_images():
+def load_all_images(all_paths=None):
     images_df = pd.DataFrame()
 
-    all_paths = get_all_image_paths()
+    if not all_paths:
+        all_paths = get_all_image_paths()
 
     for i, img_path in enumerate(tqdm.tqdm(all_paths)):
         dc = dcm.dcmread(img_path)
