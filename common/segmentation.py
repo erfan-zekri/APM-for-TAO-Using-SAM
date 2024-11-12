@@ -84,7 +84,7 @@ def show_points(coords, labels, ax, marker_size=375):
     )
 
 
-def sam_segment_manual_point(img, points: np.array, labels: np.array, ax):
+def sam_segment_manual_point(img, points: np.array, labels: np.array, ax = None):
     img = cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
     predictor.set_image(img)
     masks, scores, logits = predictor.predict(
@@ -93,11 +93,12 @@ def sam_segment_manual_point(img, points: np.array, labels: np.array, ax):
         multimask_output=True,
     )
 
-    for i, (mask, score) in enumerate(zip(masks[:1], scores[:1])):
-        ax.imshow(img)
-        show_mask(mask, ax)
-        show_points(points, labels, ax)
-        ax.set_title(f"SAM (Manual-Point)-> Mask {i+1}, Score: {score:.3f}")
+    if ax is not None:
+        for i, (mask, score) in enumerate(zip(masks[:1], scores[:1])):
+            ax.imshow(img)
+            show_mask(mask, ax)
+            show_points(points, labels, ax)
+            ax.set_title(f"SAM (Manual-Point)-> Mask {i+1}, Score: {score:.3f}")
         
     return masks, scores
 
