@@ -5,6 +5,9 @@ import numpy as np
 
 import SimpleITK as sitk
 from common.segmentation import mask_generator
+from common.all_enums import EyeSide
+from common.classes import Eye
+from common.segmentation import sam_segment_manual_point
 
 
 def get_img_arr(path):
@@ -85,7 +88,7 @@ def right_most_contour(contours, tp_pt):
     return tuple(rt_pt)
 
 
-def mark_bones(bone_thresh, src, color, verbose=False):
+def mark_bones(bone_thresh, src, color, verbose=False, bone=None):
     eval_dict = {}
 
     # Find contours
@@ -102,7 +105,7 @@ def mark_bones(bone_thresh, src, color, verbose=False):
         return src_rgb, {}
 
     # Assume the topmost, leftmost, and rightmost pieces have unique positions
-    top_point = top_most_contour(contours)
+    top_point = top_most_contour(contours) if bone is None else bone
     left_point = left_most_contour(contours, top_point)
     right_point = right_most_contour(contours, top_point)
 
@@ -279,18 +282,20 @@ def detect_circles(gray, img):
         print("Number of circles: ", len(circles[0, :]))
     return src, circles
 
+
 def order_left_right_eyes(circles):
     first_circle_x = int(circles[0, 0, 0])
     second_circle_x = int(circles[0, 1, 0])
-    
+
     if first_circle_x > second_circle_x:
         # It must change
         tmp = circles[0, 0].copy()
         circles[0, 0] = circles[0, 1]
         circles[0, 1] = tmp
-    
-    return circles 
-    
+
+    return circles
+
+
 def far_low_point(mask: np.ndarray):
     # Find indices where mask is True
     true_indices = np.argwhere(mask)
@@ -306,9 +311,87 @@ def far_low_point(mask: np.ndarray):
 def point_line_distance(x1, y1, x2, y2, xp, yp):
     # Calculate the numerator and denominator separately for clarity
     numerator = abs((y2 - y1) * xp - (x2 - x1) * yp + x2 * y1 - y2 * x1)
-    denominator = math.sqrt((y2 - y1)**2 + (x2 - x1)**2)
-    
+    denominator = math.sqrt((y2 - y1) ** 2 + (x2 - x1) ** 2)
+
     # Calculate the distance
     distance = numerator / denominator
-    
+
     return distance
+
+
+def preprocess_mask(mask):
+    """
+    Preprocess the mask to ensure it is a binary image with a single channel.
+
+    Parameters:
+    mask (numpy.ndarray): The original mask.
+
+    Returns:
+    numpy.ndarray: The processed mask ready for contour detection.
+    """
+    # Check the number of channels and dimensions
+    if len(mask.shape) > 2:
+        if mask.shape[-1] > 1:
+            # If the mask has multiple channels, take the first one or convert it to grayscale
+            mask = cv2.cvtColor(
+                mask, cv2.COLOR_BGR2GRAY
+            )  # Alternatively, cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)
+        else:
+            # If the mask is 3D but has a single channel (e.g., shape (height, width, 1)), squeeze the channel
+            mask = np.squeeze(mask, axis=-1)
+
+    # Ensure the mask is binary (0s and 255s)
+    if mask.dtype != np.uint8:
+        mask = cv2.normalize(mask, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+
+    _, binary_mask = cv2.threshold(mask, 127, 255, cv2.THRESH_BINARY)
+
+    return binary_mask
+
+
+def is_circle(mask, threshold=0.9):
+    mask = preprocess_mask(mask)  # Preprocess the mask before finding contours
+
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+    if len(contours) == 0:
+        return False, 0.0
+
+    cnt = max(contours, key=cv2.contourArea)
+    contour_area = cv2.contourArea(cnt)
+    (x, y), radius = cv2.minEnclosingCircle(cnt)
+    circle_area = np.pi * (radius**2)
+    circularity = contour_area / circle_area
+    is_circle = circularity >= threshold
+
+    return is_circle, circularity
+
+
+def check_circles(eye_region, circles):
+    if circles is None or len(circles[0]) == 0:
+        # No circles detected
+        return []
+    img_height, img_width = eye_region.shape[:2]
+    eyes = []
+    for circle in circles[0]:
+        input_point = np.array([[circle[0], circle[1]]])
+        input_label = np.array([1])
+        mask = sam_segment_manual_point(eye_region, input_point, input_label)
+        is_circle_, _ = is_circle(mask, threshold=0.8)
+        eye = Eye(
+            circle,
+            mask,
+            EyeSide.LEFT if circle[0] < img_width / 2 else EyeSide.RIGHT,
+            is_circle_,
+        )
+
+        eyes.append[eye]
+
+    return eyes
+
+
+def check_masks(mask1, mask2, threshold=0.9):
+    is_circle1, _ = is_circle(mask1, threshold)
+    is_circle2, _ = is_circle(mask2, threshold)
+
+    return is_circle1, is_circle2
