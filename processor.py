@@ -111,11 +111,6 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
     # Check circles
     circles: list[Eye] = check_circles(eye_region, circles)
 
-    # Check masks
-    for circle in circles:
-        is_circle_, _ = is_circle(circle.mask, threshold=0.8)
-        circle.set_is_circle(is_circle_)
-
     if ok:
         # Applying Adaptive threshold
         adaptive_thresh = adaptive_threshold(img)
