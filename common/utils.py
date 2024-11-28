@@ -379,7 +379,7 @@ def check_circles(eye_region, circles):
         input_point = np.array([[circle[0], circle[1]]])
         input_label = np.array([1])
         mask = sam_segment_manual_point(eye_region, input_point, input_label)
-        is_circle_, _ = is_circle(mask, threshold=0.8)
+        is_circle_, _ = is_circle(mask[0], threshold=0.8)
         eye = Eye(
             circle,
             mask,
@@ -387,7 +387,7 @@ def check_circles(eye_region, circles):
             is_circle_,
         )
 
-        eyes.append[eye]
+        eyes.append(eye)
 
     return eyes
 
