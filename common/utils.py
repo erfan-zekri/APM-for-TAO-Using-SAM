@@ -382,7 +382,8 @@ def check_circles(eye_region, circles):
         is_circle_, _ = is_circle(mask[0], threshold=0.8)
         eye = Eye(
             circle,
-            mask,
+            mask[0],
+            mask[1],
             EyeSide.LEFT if circle[0] < img_width / 2 else EyeSide.RIGHT,
             is_circle_,
         )
