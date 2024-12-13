@@ -36,9 +36,11 @@ def main():
     elif os_name == "Linux":
         serie_df = sorted_df[sorted_df["Path"].isin(green_image_paths)]
     
-
-    process(serie_df, 21, 400, 20)
-    plt.waitforbuttonpress()
+    slides_count = serie_df.shape[0]
+    for i in range(slides_count):
+        process(serie_df, i, 400, 20)
+        plt.waitforbuttonpress()
+        plt.close()
 
 
 if __name__ == "__main__":
