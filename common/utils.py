@@ -331,18 +331,20 @@ def preprocess_mask(mask):
     """
     # Check the number of channels and dimensions
     if len(mask.shape) > 2:
-        if mask.shape[-1] > 1:
+        if mask.shape[0] > 1:
             # If the mask has multiple channels, take the first one or convert it to grayscale
-            mask = cv2.cvtColor(
-                mask, cv2.COLOR_BGR2GRAY
-            )  # Alternatively, cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)
+            # mask = cv2.cvtColor(
+            #     mask, cv2.COLOR_BGR2GRAY
+            # )  # Alternatively, cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)
+            mask = mask[0]
         else:
             # If the mask is 3D but has a single channel (e.g., shape (height, width, 1)), squeeze the channel
             mask = np.squeeze(mask, axis=-1)
 
     # Ensure the mask is binary (0s and 255s)
     if mask.dtype != np.uint8:
-        mask = cv2.normalize(mask, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+        mask = mask.astype(np.uint8) * 255
+        # mask = cv2.normalize(mask, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
 
     _, binary_mask = cv2.threshold(mask, 127, 255, cv2.THRESH_BINARY)
 
@@ -377,15 +379,16 @@ def check_circles(eye_region, circles):
         input_point = np.array([[circle[0], circle[1]]])
         input_label = np.array([1])
         mask = sam_segment_manual_point(eye_region, input_point, input_label)
-        is_circle_, _ = is_circle(mask, threshold=0.8)
+        is_circle_, _ = is_circle(mask[0], threshold=0.8)
         eye = Eye(
             circle,
-            mask,
+            mask[0],
+            mask[1],
             EyeSide.LEFT if circle[0] < img_width / 2 else EyeSide.RIGHT,
             is_circle_,
         )
 
-        eyes.append[eye]
+        eyes.append(eye)
 
     return eyes
 
