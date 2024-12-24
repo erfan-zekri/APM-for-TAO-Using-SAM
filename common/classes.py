@@ -10,4 +10,7 @@ class Eye:
         self.is_circle = is_circle
 
         self.title = "Right" if eye_side == EyeSide.RIGHT else "Left"
+        self.mask_areas = [mask.sum() for mask in masks]
+        
         self.distance = None
+        

@@ -124,8 +124,8 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
                 eye_far_low_y,
                 eye.masks[0],
                 show,
-                axs[3, idx],
-                eye.title,
+                axs[3, idx] if show else None,
+                eye.title if show else None,
             )
     else:
         if show:
