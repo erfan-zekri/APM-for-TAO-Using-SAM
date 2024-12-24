@@ -12,6 +12,8 @@ os_name = platform.system()
 
 def main():
     root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive\Diseased\ALIZADESAMANE"
+    show = False
+    
     all_paths = get_all_image_paths(root_path)
 
     if os_name == "Windows":
@@ -38,9 +40,11 @@ def main():
     
     slides_count = serie_df.shape[0]
     for i in range(slides_count):
-        process(serie_df, i, 400, 20)
-        plt.waitforbuttonpress()
-        plt.close()
+        eyes, _ = process(serie_df, i, 400, 20)
+        
+        if show:
+            plt.waitforbuttonpress()
+            plt.close()
 
 
 if __name__ == "__main__":
