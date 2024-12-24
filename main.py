@@ -4,6 +4,7 @@ import platform
 import os
 
 from tqdm import tqdm
+import pandas as pd
 
 from common.load_data import get_all_image_paths, load_all_images
 from common.utils import process_dicom_images
@@ -25,16 +26,13 @@ def eye_with_most_area(eyes: list[Eye], side: EyeSide):
     return max_area_eye
 
 
-def main():
-    root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive\Diseased\ALIZADESAMANE"
-    show = False
-
-    all_paths = get_all_image_paths(root_path)
+def process_case(path, show=False):
+    all_paths = get_all_image_paths(path)
 
     if os_name == "Windows":
-        folder_path = root_path + "\\" + root_path.split("\\")[-1]
+        folder_path = path + "\\" + path.split("\\")[-1]
     elif os_name == "Linux":
-        folder_path = root_path + "\\" + root_path.split("\\")[-1]
+        folder_path = path + "\\" + path.split("\\")[-1]
 
     green_images, green_image_paths = process_dicom_images(folder_path)
 
@@ -56,7 +54,7 @@ def main():
     slides_count = serie_df.shape[0]
     all_eyes = []
     for i in tqdm(range(slides_count)):
-        eyes, _ = process(serie_df, i, 400, 20)
+        eyes, _ = process(serie_df, i, 400, 20, show)
         all_eyes.extend(eyes)
         if show:
             plt.waitforbuttonpress()
@@ -64,8 +62,19 @@ def main():
 
     best_left_eye = eye_with_most_area(all_eyes, EyeSide.LEFT)
     best_right_eye = eye_with_most_area(all_eyes, EyeSide.RIGHT)
-    
-    pass
+
+    return best_left_eye, best_right_eye
+
+
+def main():
+    root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive\Diseased"
+    df = pd.DataFrame(columns=["Case", "Left Eye Distance", "Right Eye Distance"])
+    for idx, case in enumerate(os.listdir(root_path)):
+        case_path = os.path.join(root_path, case)
+        best_left_eye, best_right_eye = process_case(case_path, show=False)
+        df.loc[idx] = [case, best_left_eye.distance, best_right_eye.distance]
+
+    df.to_csv("results.csv", index=False)
 
 
 if __name__ == "__main__":
