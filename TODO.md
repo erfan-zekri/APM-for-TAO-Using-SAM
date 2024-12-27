@@ -1,3 +1,7 @@
 # TODO List
 
-- [ ] Check mask area and retrieve slides with most area
+- [x] Check mask area and retrieve slides with most area
+- [ ] Convert Pixel to Milimeter
+- [ ] Display images of the result of the measurement
+- [ ] Replace Left/Right Image sides
+- [ ] 
