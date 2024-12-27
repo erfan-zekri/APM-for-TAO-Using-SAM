@@ -67,14 +67,19 @@ def process_case(path, show=False):
 
 
 def main():
-    root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive\Diseased"
+    root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive\Healthy"
     df = pd.DataFrame(columns=["Case", "Left Eye Distance", "Right Eye Distance"])
-    for idx, case in enumerate(os.listdir(root_path)):
+    idx = 0
+    for case in os.listdir(root_path):
         case_path = os.path.join(root_path, case)
-        best_left_eye, best_right_eye = process_case(case_path, show=False)
-        df.loc[idx] = [case, best_left_eye.distance, best_right_eye.distance]
+        try:
+            best_left_eye, best_right_eye = process_case(case_path, show=False)
+            df.loc[idx] = [case, best_left_eye.distance, best_right_eye.distance]
+            idx += 1
+        except Exception as e:
+            logging.error(f"This error happened: {e}")
 
-    df.to_csv("results.csv", index=False)
+    df.to_csv("healthy_results.csv", index=False)
 
 
 if __name__ == "__main__":
