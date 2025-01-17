@@ -67,7 +67,7 @@ def process_case(path, show=False):
 
 
 def main():
-    group_type = "Diseased"
+    group_type = "Healthy"
     root_path = (
         rf"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive\{group_type}"
     )
@@ -88,8 +88,8 @@ def main():
         case_path = os.path.join(root_path, case)
         try:
             best_left_eye, best_right_eye = process_case(case_path, show=False)
-            left_eye_result_path = os.path.join("Results", case, "Left.png")
-            right_eye_result_path = os.path.join("Results", case, "Right.png")
+            left_eye_result_path = os.path.join("dist", group_type,case, "Left.png")
+            right_eye_result_path = os.path.join("dist", group_type, case, "Right.png")
             best_left_eye.save_image(left_eye_result_path)
             best_right_eye.save_image(right_eye_result_path)
 
@@ -104,7 +104,7 @@ def main():
         except Exception as e:
             logging.error(f"This error happened: {e}")
 
-    df.to_csv(f"{group_type}.csv", index=False)
+    df.to_csv(f"dist/{group_type}.csv", index=False)
 
 
 if __name__ == "__main__":
