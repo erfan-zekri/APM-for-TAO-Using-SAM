@@ -67,19 +67,44 @@ def process_case(path, show=False):
 
 
 def main():
-    root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive\Healthy"
-    df = pd.DataFrame(columns=["Case", "Left Eye Distance", "Right Eye Distance"])
+    group_type = "Diseased"
+    root_path = (
+        rf"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive\{group_type}"
+    )
+    df = pd.DataFrame(
+        columns=[
+            "Case",
+            "Left Eye Distance",
+            "Right Eye Distance",
+            "Left Eye Result Path",
+            "Right Eye Result Path",
+        ]
+    )
     idx = 0
-    for case in os.listdir(root_path):
+    for idx, case in enumerate(os.listdir(root_path)):
+        # if idx < 6:
+        #     continue
+        
         case_path = os.path.join(root_path, case)
         try:
             best_left_eye, best_right_eye = process_case(case_path, show=False)
-            df.loc[idx] = [case, best_left_eye.distance, best_right_eye.distance]
+            left_eye_result_path = os.path.join("Results", case, "Left.png")
+            right_eye_result_path = os.path.join("Results", case, "Right.png")
+            best_left_eye.save_image(left_eye_result_path)
+            best_right_eye.save_image(right_eye_result_path)
+
+            df.loc[idx] = [
+                case,
+                best_left_eye.distance,
+                best_right_eye.distance,
+                left_eye_result_path,
+                right_eye_result_path,
+            ]
             idx += 1
         except Exception as e:
             logging.error(f"This error happened: {e}")
 
-    df.to_csv("healthy_results.csv", index=False)
+    df.to_csv(f"{group_type}.csv", index=False)
 
 
 if __name__ == "__main__":
