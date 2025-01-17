@@ -127,6 +127,8 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
                 axs[3, idx] if show else None,
                 eye.title if show else None,
             )
+            
+            eye.create_image(img_draw, eye_far_low_x, eye_far_low_y, horizontal_point1, horizontal_point2)
     else:
         if show:
             axs[3, 0].remove()
