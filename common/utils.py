@@ -2,11 +2,12 @@ import math
 
 import cv2
 import numpy as np
-
+import pydicom
 import SimpleITK as sitk
+
 from common.segmentation import mask_generator
 from common.all_enums import EyeSide
-from common.classes import Eye
+from common.eye import Eye
 from common.segmentation import sam_segment_manual_point
 
 
@@ -296,29 +297,6 @@ def order_left_right_eyes(circles):
     return circles
 
 
-def far_low_point(mask: np.ndarray):
-    # Find indices where mask is True
-    true_indices = np.argwhere(mask)
-
-    # Find the index with the maximum y (the last row)
-    # Assuming y corresponds to the second axis (row) and x to the first axis (column)
-    lowest_point = true_indices[true_indices[:, 0].argmax()]
-
-    # Extract (x, y) coordinates
-    return lowest_point[1], lowest_point[0]  # (x, y) format
-
-
-def point_line_distance(x1, y1, x2, y2, xp, yp):
-    # Calculate the numerator and denominator separately for clarity
-    numerator = abs((y2 - y1) * xp - (x2 - x1) * yp + x2 * y1 - y2 * x1)
-    denominator = math.sqrt((y2 - y1) ** 2 + (x2 - x1) ** 2)
-
-    # Calculate the distance
-    distance = numerator / denominator
-
-    return distance
-
-
 def preprocess_mask(mask):
     """
     Preprocess the mask to ensure it is a binary image with a single channel.
@@ -423,67 +401,88 @@ def find_longest_consecutive_green_sequence(ratios):
 
     return max_start, max_length
 
+
 def set_bone_window_threshold(image, lower_threshold=200, upper_threshold=2000):
-    _, thresh_image = cv2.threshold(image, lower_threshold, upper_threshold, cv2.THRESH_BINARY)
+    _, thresh_image = cv2.threshold(
+        image, lower_threshold, upper_threshold, cv2.THRESH_BINARY
+    )
     return thresh_image
 
+
 def find_contours(thresholded_image):
-    contours, _ = cv2.findContours(thresholded_image, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    contours, _ = cv2.findContours(
+        thresholded_image, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+    )
     return contours
+
 
 def calculate_line_ratio(p1, p2, p3):
     length1 = np.linalg.norm(np.array(p1) - np.array(p2))
     length2 = np.linalg.norm(np.array(p2) - np.array(p3))
     if length2 == 0:
-        return float('inf')
+        return float("inf")
     return length1 / length2
+
 
 def process_image(image):
     if len(image.shape) == 2:
         gray_image = image
     else:
         gray_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    
+
     thresholded_image = set_bone_window_threshold(gray_image)
     contours = find_contours(thresholded_image)
-    
+
     if not contours:
         print("No contours found")
         return None, gray_image, thresholded_image, gray_image
-    
+
     top_point = top_most_contour(contours)
     right_point = right_most_contour(contours, top_point)
     left_point = left_most_contour(contours, top_point)
-    
+
     overlay_image = cv2.cvtColor(gray_image, cv2.COLOR_GRAY2BGR)
     cv2.line(overlay_image, left_point, top_point, (255, 0, 0), 2)
     cv2.line(overlay_image, top_point, right_point, (255, 0, 0), 2)
     cv2.line(overlay_image, left_point, right_point, (255, 0, 0), 2)
-    
+
     for point in [left_point, top_point, right_point]:
         cv2.circle(overlay_image, point, 5, (0, 255, 0), -1)
-    
+
     ratio = calculate_line_ratio(left_point, top_point, right_point)
-    
-    status_text = f'Ratio: {ratio:.2f}'
+
+    status_text = f"Ratio: {ratio:.2f}"
     if 0.88 <= ratio <= 1.1:
-        status_text += ' (OK)'
+        status_text += " (OK)"
         flag_color = (0, 255, 0)
     else:
-        status_text += ' (Not OK)'
+        status_text += " (Not OK)"
         flag_color = (0, 0, 255)
-    
-    cv2.putText(overlay_image, status_text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1, flag_color, 2, cv2.LINE_AA)
-    
+
+    cv2.putText(
+        overlay_image,
+        status_text,
+        (10, 30),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        1,
+        flag_color,
+        2,
+        cv2.LINE_AA,
+    )
+
     return ratio, gray_image, thresholded_image, overlay_image
+
 
 def get_dicom_series_paths(folder_path):
     series_ids = sitk.ImageSeriesReader.GetGDCMSeriesIDs(folder_path)
     series_paths = []
     for series_id in series_ids:
-        series_file_names = sitk.ImageSeriesReader.GetGDCMSeriesFileNames(folder_path, series_id)
+        series_file_names = sitk.ImageSeriesReader.GetGDCMSeriesFileNames(
+            folder_path, series_id
+        )
         series_paths.append(series_file_names)
     return series_paths
+
 
 def load_dicom_series(file_names):
     reader = sitk.ImageSeriesReader()
@@ -491,6 +490,7 @@ def load_dicom_series(file_names):
     image = reader.Execute()
     image_array = sitk.GetArrayFromImage(image)
     return image_array
+
 
 def find_series_with_most_slices(series_paths):
     max_slices = 0
@@ -502,50 +502,112 @@ def find_series_with_most_slices(series_paths):
         if num_slices > max_slices:
             max_slices = num_slices
             best_series = image_array
-            best_series_file_names = file_names  # Store the file paths of the current best series
-    return best_series, best_series_file_names  # Return both the image array and file paths
+            best_series_file_names = (
+                file_names  # Store the file paths of the current best series
+            )
+    return (
+        best_series,
+        best_series_file_names,
+    )  # Return both the image array and file paths
+
 
 def convert_to_uint8(image_array):
     min_val = np.min(image_array)
     max_val = np.max(image_array)
-    uint8_image_array = np.interp(image_array, (min_val, max_val), (0, 255)).astype(np.uint8)
+    uint8_image_array = np.interp(image_array, (min_val, max_val), (0, 255)).astype(
+        np.uint8
+    )
     return uint8_image_array
+
 
 def process_dicom_images(folder_path):
     series_paths = get_dicom_series_paths(folder_path)
     best_series, best_series_file_names = find_series_with_most_slices(series_paths)
-    
+
     if best_series is not None:
         uint8_series = convert_to_uint8(best_series)
-        
+
         ratios = []
         images = []
         valid_image_paths = []  # List to store paths of valid slices
-        
+
         for slice_index in range(uint8_series.shape[0]):
             image = uint8_series[slice_index]
-            ratio, original_image, thresholded_image, overlay_image = process_image(image)
-            
+            ratio, original_image, thresholded_image, overlay_image = process_image(
+                image
+            )
+
             if ratio is not None:
                 ratios.append(ratio)
                 images.append(overlay_image)
-                valid_image_paths.append(best_series_file_names[slice_index])  # Store the path if ratio is valid
-                
-                print(f'Slice {slice_index}: Calculated ratio: {ratio}')
+                valid_image_paths.append(
+                    best_series_file_names[slice_index]
+                )  # Store the path if ratio is valid
+
+                print(f"Slice {slice_index}: Calculated ratio: {ratio}")
             else:
                 ratios.append(None)
                 images.append(None)
-        
+
         start, length = find_longest_consecutive_green_sequence(ratios)
-        
+
         if length > 0:
-            print(f'Longest consecutive green sequence starts at index {start} with length {length}.')
-            green_images = images[start:start+length]
-            green_image_paths = valid_image_paths[start:start+length]  # Get paths of the green images
-            return green_images, green_image_paths  # Return both green images and their paths
+            print(
+                f"Longest consecutive green sequence starts at index {start} with length {length}."
+            )
+            green_images = images[start : start + length]
+            green_image_paths = valid_image_paths[
+                start : start + length
+            ]  # Get paths of the green images
+            return (
+                green_images,
+                green_image_paths,
+            )  # Return both green images and their paths
         else:
             print("No consecutive green sequences found.")
             return [], []
     else:
         print("No DICOM series found.")
         return [], []
+
+
+def calculate_distance_mm(dicom_file, pixel_coords1, pixel_coords2):
+    """
+    Calculate the physical distance in millimeters between two pixels in a DICOM image.
+
+    Parameters:
+    - dicom_file: str
+        Path to the DICOM file.
+    - pixel_coords1: tuple
+        Coordinates of the first pixel (row, column).
+    - pixel_coords2: tuple
+        Coordinates of the second pixel (row, column).
+
+    Returns:
+    - distance_mm: float
+        The distance in millimeters between the two pixels.
+    """
+    # Load the DICOM file
+    ds = pydicom.dcmread(dicom_file)
+
+    # Check if Pixel Spacing attribute is available
+    if "PixelSpacing" not in ds:
+        raise ValueError(
+            "Pixel Spacing information is not available in the DICOM file."
+        )
+
+    # Get pixel spacing (row spacing, column spacing) in mm
+    pixel_spacing = ds.PixelSpacing
+    row_spacing = float(pixel_spacing[0])  # Spacing between rows
+    col_spacing = float(pixel_spacing[1])  # Spacing between columns
+
+    # Extract pixel coordinates
+    row1, col1 = pixel_coords1
+    row2, col2 = pixel_coords2
+
+    # Calculate the physical distance using the Euclidean formula
+    distance_mm = (
+        (row_spacing * (row2 - row1)) ** 2 + (col_spacing * (col2 - col1)) ** 2
+    ) ** 0.5
+
+    return distance_mm
