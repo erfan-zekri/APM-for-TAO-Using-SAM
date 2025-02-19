@@ -10,7 +10,7 @@ from common.load_data import get_all_image_paths, load_all_images
 from common.utils import process_dicom_images
 from processor import process
 from common.all_enums import EyeSide
-from common.classes import Eye
+from common.eye import Eye
 
 os_name = platform.system()
 
@@ -84,11 +84,14 @@ def main():
     for idx, case in enumerate(os.listdir(root_path)):
         # if idx < 6:
         #     continue
-        
+
         case_path = os.path.join(root_path, case)
         try:
             best_left_eye, best_right_eye = process_case(case_path, show=False)
-            left_eye_result_path = os.path.join("dist", group_type,case, "Left.png")
+            if not bool(int(os.getenv("SAVE_RESULTS"))):
+                continue
+            # Save results
+            left_eye_result_path = os.path.join("dist", group_type, case, "Left.png")
             right_eye_result_path = os.path.join("dist", group_type, case, "Right.png")
             best_left_eye.save_image(left_eye_result_path)
             best_right_eye.save_image(right_eye_result_path)
@@ -104,7 +107,8 @@ def main():
         except Exception as e:
             logging.error(f"This error happened: {e}")
 
-    df.to_csv(f"dist/{group_type}.csv", index=False)
+    if bool(int(os.getenv("SAVE_RESULTS"))):
+        df.to_csv(f"dist/{group_type}.csv", index=False)
 
 
 if __name__ == "__main__":
