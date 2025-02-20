@@ -1,12 +1,20 @@
+from enum import Enum
 import logging
 import os
 import math
+
 
 import matplotlib.pyplot as plt
 import numpy as np
 import cv2
 
 from common.all_enums import EyeSide
+
+
+class FarLowPointSide(Enum):
+    ABOVE = -1
+    ON_THE_LINE = 0
+    BELOW = 1
 
 
 class Eye:
@@ -68,10 +76,13 @@ class Eye:
         logging.info(f"Image saved to {file_path}")
 
     def calculate_distance(self, pixel_spacing, horizontal_point1, horizontal_point2):
-        self.pixel_distance = self._calculate_pixel_distance(
+        distance_sign = self._point_side_of_line(
+            horizontal_point1, horizontal_point2
+        ).value
+        self.pixel_distance = distance_sign * self._calculate_pixel_distance(
             horizontal_point1, horizontal_point2
         )
-        self.mm_distance = self._calculate_mm_distance(
+        self.mm_distance = distance_sign * self._calculate_mm_distance(
             pixel_spacing, horizontal_point1, horizontal_point2
         )
 
@@ -148,3 +159,27 @@ class Eye:
         y_intersect = m * x_intersect + c
 
         return x_intersect, y_intersect
+
+    def _point_side_of_line(
+        self, horizontal_point_left, horizontal_point_right
+    ) -> FarLowPointSide:
+        """
+        Determine which side of the line (p1, p2) the point p is on.
+
+        :param horizontal_point_left: Tuple (x1, y1), first point of the line
+        :param horizontal_point_right: Tuple (x2, y2), second point of the line
+        :return:  >0 if p is on the left, <0 if on the right, 0 if on the line
+        """
+        (x1, y1), (x2, y2) = horizontal_point_left, horizontal_point_right
+        px, py = self.far_low_point
+
+        # Compute the determinant (cross product)
+        value = (x2 - x1) * (y1 - py) - (y1 - y2) * (px - x1)
+
+        return (
+            FarLowPointSide.ABOVE
+            if value > 0
+            else FarLowPointSide.BELOW
+            if value < 0
+            else FarLowPointSide.ON_THE_LINE
+        )
