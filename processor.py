@@ -9,11 +9,10 @@ from common.utils import (
     good_slice,
     filter_eye_region,
     detect_circles,
-    far_low_point,
     check_circles,
 )
 from common.functions import point_line_distance_show
-from common.classes import Eye
+from common.eye import Eye
 
 
 def pre_process(
@@ -54,7 +53,14 @@ def do_pre_process(serie_df, slider_idx_win_width, slider_idx_win_level, counter
         circles = pre_process(serie_df, i, slider_idx_win_width, slider_idx_win_level)
 
 
-def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_level, show = False):
+def process(
+    serie_df,
+    slider_idx_images,
+    slider_idx_win_width,
+    slider_idx_win_level,
+    pixel_spacing,
+    show=False,
+):
     img_path = serie_df.iloc[slider_idx_images]["Path"]
     img_view = serie_df.iloc[slider_idx_images]["View"]
     img = get_img_arr(img_path)
@@ -89,7 +95,7 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
     if show:
         axs[1, 1].imshow(img_draw, cmap="gray")
         axs[1, 1].set_title(
-            f"{'Good Slice' if ok else 'Bad Slice'} | Area Ratio: {area_ratio : 0.2f}",
+            f"{'Good Slice' if ok else 'Bad Slice'} | Area Ratio: {area_ratio: 0.2f}",
             fontsize=9,
         )
 
@@ -114,21 +120,22 @@ def process(serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_le
         horizontal_point2 = eval_dict_regular["points"][2]
 
         for idx, eye in enumerate(eyes):
-            eye_far_low_x, eye_far_low_y = far_low_point(eye.masks[0])
             # axs[3, idx].scatter(eye_far_low_x, eye_far_low_y, c="red")
-            eye.distance = point_line_distance_show(
+            eye.calculate_distance(pixel_spacing, horizontal_point1, horizontal_point2)
+            if show:
+                point_line_distance_show(
+                    img_draw,
+                    horizontal_point1,
+                    horizontal_point2,
+                    eye,
+                    axs[3, idx],
+                )
+
+            eye.create_image(
                 img_draw,
                 horizontal_point1,
                 horizontal_point2,
-                eye_far_low_x,
-                eye_far_low_y,
-                eye.masks[0],
-                show,
-                axs[3, idx] if show else None,
-                eye.title if show else None,
             )
-            
-            eye.create_image(img_draw, eye_far_low_x, eye_far_low_y, horizontal_point1, horizontal_point2)
     else:
         if show:
             axs[3, 0].remove()
