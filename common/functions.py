@@ -1,4 +1,4 @@
-from eye import Eye
+from common.eye import Eye
 
 
 def point_line_distance_show(
