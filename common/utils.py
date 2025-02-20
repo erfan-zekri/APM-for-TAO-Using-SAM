@@ -3,6 +3,7 @@ import math
 import cv2
 import numpy as np
 import pydicom
+from pydicom import FileDataset
 import SimpleITK as sitk
 
 from common.segmentation import mask_generator
@@ -153,7 +154,7 @@ def mark_bones(bone_thresh, src, color, verbose=False, bone=None):
         #         else:
         #             angle = 0.0
         if verbose:
-            print(f"{'-'*10} {color} {'-'*10}")
+            print(f"{'-' * 10} {color} {'-' * 10}")
             print(f"Length of left leg: {eval_dict['length_left']:0.2f}")
             print(f"Length of right leg: {eval_dict['length_right']:0.2f}")
             print(f"Ratio of lengths (left/right): {eval_dict['ratio']:0.2f}")
@@ -571,24 +572,8 @@ def process_dicom_images(folder_path):
         return [], []
 
 
-def calculate_distance_mm(dicom_file, pixel_coords1, pixel_coords2):
-    """
-    Calculate the physical distance in millimeters between two pixels in a DICOM image.
-
-    Parameters:
-    - dicom_file: str
-        Path to the DICOM file.
-    - pixel_coords1: tuple
-        Coordinates of the first pixel (row, column).
-    - pixel_coords2: tuple
-        Coordinates of the second pixel (row, column).
-
-    Returns:
-    - distance_mm: float
-        The distance in millimeters between the two pixels.
-    """
-    # Load the DICOM file
-    ds = pydicom.dcmread(dicom_file)
+def get_pixel_spacing(file_paths):
+    ds: FileDataset = pydicom.dcmread(file_paths[0])
 
     # Check if Pixel Spacing attribute is available
     if "PixelSpacing" not in ds:
@@ -597,17 +582,4 @@ def calculate_distance_mm(dicom_file, pixel_coords1, pixel_coords2):
         )
 
     # Get pixel spacing (row spacing, column spacing) in mm
-    pixel_spacing = ds.PixelSpacing
-    row_spacing = float(pixel_spacing[0])  # Spacing between rows
-    col_spacing = float(pixel_spacing[1])  # Spacing between columns
-
-    # Extract pixel coordinates
-    row1, col1 = pixel_coords1
-    row2, col2 = pixel_coords2
-
-    # Calculate the physical distance using the Euclidean formula
-    distance_mm = (
-        (row_spacing * (row2 - row1)) ** 2 + (col_spacing * (col2 - col1)) ** 2
-    ) ** 0.5
-
-    return distance_mm
+    return ds.PixelSpacing
