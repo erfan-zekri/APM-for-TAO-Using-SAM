@@ -11,7 +11,7 @@ from common.utils import (
     detect_circles,
     check_circles,
 )
-from common.functions import point_line_distance, point_line_distance_show
+from common.functions import point_line_distance_show
 from common.eye import Eye
 
 
@@ -54,7 +54,12 @@ def do_pre_process(serie_df, slider_idx_win_width, slider_idx_win_level, counter
 
 
 def process(
-    serie_df, slider_idx_images, slider_idx_win_width, slider_idx_win_level, show=False
+    serie_df,
+    slider_idx_images,
+    slider_idx_win_width,
+    slider_idx_win_level,
+    pixel_spacing,
+    show=False,
 ):
     img_path = serie_df.iloc[slider_idx_images]["Path"]
     img_view = serie_df.iloc[slider_idx_images]["View"]
@@ -90,7 +95,7 @@ def process(
     if show:
         axs[1, 1].imshow(img_draw, cmap="gray")
         axs[1, 1].set_title(
-            f"{'Good Slice' if ok else 'Bad Slice'} | Area Ratio: {area_ratio : 0.2f}",
+            f"{'Good Slice' if ok else 'Bad Slice'} | Area Ratio: {area_ratio: 0.2f}",
             fontsize=9,
         )
 
@@ -116,7 +121,7 @@ def process(
 
         for idx, eye in enumerate(eyes):
             # axs[3, idx].scatter(eye_far_low_x, eye_far_low_y, c="red")
-            eye.calculate_distance(horizontal_point1, horizontal_point2)
+            eye.calculate_distance(pixel_spacing, horizontal_point1, horizontal_point2)
             if show:
                 point_line_distance_show(
                     img_draw,
