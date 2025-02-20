@@ -76,8 +76,10 @@ def main():
     df = pd.DataFrame(
         columns=[
             "Case",
-            "Left Eye Distance",
-            "Right Eye Distance",
+            "Left Eye mm Distance",
+            "Right Eye mm Distance",
+            "Left Eye Pixel Distance",
+            "Right Eye Pixel Distance",
             "Left Eye Result Path",
             "Right Eye Result Path",
         ]
@@ -102,6 +104,8 @@ def main():
                 case,
                 best_left_eye.mm_distance,
                 best_right_eye.mm_distance,
+                best_left_eye.pixel_distance,
+                best_right_eye.pixel_distance,
                 left_eye_result_path,
                 right_eye_result_path,
             ]
