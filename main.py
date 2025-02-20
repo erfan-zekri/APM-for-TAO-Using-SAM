@@ -11,6 +11,7 @@ from common.utils import process_dicom_images
 from processor import process
 from common.all_enums import EyeSide
 from common.eye import Eye
+from common.utils import get_pixel_spacing
 
 os_name = platform.system()
 
@@ -52,9 +53,10 @@ def process_case(path, show=False):
         serie_df = sorted_df[sorted_df["Path"].isin(green_image_paths)]
 
     slides_count = serie_df.shape[0]
+    pixel_spacing = get_pixel_spacing(green_image_paths)
     all_eyes = []
     for i in tqdm(range(slides_count)):
-        eyes, _ = process(serie_df, i, 400, 20, show)
+        eyes, _ = process(serie_df, i, 400, 20, pixel_spacing, show)
         all_eyes.extend(eyes)
         if show:
             plt.waitforbuttonpress()
@@ -98,8 +100,8 @@ def main():
 
             df.loc[idx] = [
                 case,
-                best_left_eye.distance,
-                best_right_eye.distance,
+                best_left_eye.mm_distance,
+                best_right_eye.mm_distance,
                 left_eye_result_path,
                 right_eye_result_path,
             ]
