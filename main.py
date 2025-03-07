@@ -30,12 +30,7 @@ def eye_with_most_area(eyes: list[Eye], side: EyeSide):
 def process_case(path, show=False):
     all_paths = get_all_image_paths(path)
 
-    if os_name == "Windows":
-        folder_path = path + "\\" + path.split("\\")[-1]
-    elif os_name == "Linux":
-        folder_path = path + "\\" + path.split("\\")[-1]
-
-    green_images, green_image_paths = process_dicom_images(folder_path)
+    green_images, green_image_paths = process_dicom_images(path)
 
     if not green_images:
         logging.warning("No green images to display.")
@@ -86,7 +81,7 @@ def main():
     )
     idx = 0
     for idx, case in enumerate(os.listdir(root_path)):
-        # if idx < 6:
+        # if case != "ABDIAMIRHOSEIN":
         #     continue
 
         case_path = os.path.join(root_path, case)
