@@ -10,8 +10,8 @@
 - [] Lower threshold on thresholding or Apply threshold on DICOM data (200-1000)
 - [] Windowing -> (100, 50) ?
 - [] Bigger crop for segmentation
-- [] ImageOrientationPatient
-- [] StudyInstanceUID
+- [x] ImageOrientationPatient
+- [x] StudyInstanceUID
 - [] check is_circle on all masks
 - [] check is_circle on SAM1, SAM2
 - [] Remove outliers in mask
