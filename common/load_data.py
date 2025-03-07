@@ -19,9 +19,8 @@ def get_all_image_paths(root_path=None):
 
 
 def get_orientation(dc):
-    try:
-        orientation = dc.ImageOrientationPatient
-    except AttributeError:
+    orientation = dc.get("ImageOrientationPatient", None)
+    if orientation is None:
         return "Unknown"
 
     axial = [1, 0, 0, 0, 1, 0]
