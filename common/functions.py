@@ -9,7 +9,7 @@ def point_line_distance_show(
     axs,
 ):
     axs.imshow(bone_image, cmap="gray")
-    axs.imshow(eye.mask[0], cmap="jet", alpha=0.5)
+    axs.imshow(eye.masks[0], cmap="jet", alpha=0.5)
     axs.scatter(eye.far_low_point[0], eye.far_low_point[1], c="red")
     axs.plot(
         [horizontal_point1[0], horizontal_point2[0]],
