@@ -63,7 +63,7 @@ def load_all_images(all_paths=None):
         df_row = pd.DataFrame(
             {
                 # Some patients have multiple study records
-                "Patient ID": f"{dc.PatientID}_{dc.StudyID}",
+                "Patient ID": f"{dc.PatientID}_{dc.StudyInstanceUID}",
                 "Group": Path(img_path).parts[4],
                 "Series Number": dc.SeriesNumber,
                 "View": get_orientation(dc),
