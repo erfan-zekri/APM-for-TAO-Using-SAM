@@ -19,4 +19,6 @@ def point_line_distance_show(
         linestyle="-",
         linewidth=2,
     )
-    axs.set_title(f"{eye.title} Eye Distance: {eye.distance} pixels")
+    axs.set_title(
+        f"{eye.title} Eye Distance: {eye.pixel_distance} pixels, {eye.mm_distance} mm"
+    )
