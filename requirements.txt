@@ -1,0 +1,10 @@
+matplotlib
+numpy
+onnx
+onnxruntime
+opencv-python
+pandas
+pycocotools
+pydicom
+SimpleITK
+tqdm
