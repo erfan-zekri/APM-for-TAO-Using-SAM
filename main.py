@@ -15,6 +15,7 @@ from common.utils import get_pixel_spacing
 
 os_name = platform.system()
 
+DISEASED_THRESHOLD = 5
 
 def eye_with_most_area(eyes: list[Eye], side: EyeSide):
     max_area = 0
@@ -77,6 +78,8 @@ def main():
             "Right Eye Pixel Distance",
             "Left Eye Result Path",
             "Right Eye Result Path",
+            "Left Eye Ophthalmopathy",
+            "Right Eye Ophthalmopathy",
         ]
     )
     idx = 0
@@ -103,6 +106,8 @@ def main():
                 best_right_eye.pixel_distance,
                 left_eye_result_path,
                 right_eye_result_path,
+                "True" if best_left_eye.mm_distance < DISEASED_THRESHOLD else "False",
+                "True" if best_right_eye.mm_distance < DISEASED_THRESHOLD else "False",
             ]
             idx += 1
         except Exception as e:
