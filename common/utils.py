@@ -409,6 +409,15 @@ def set_bone_window_threshold(image, lower_threshold=200, upper_threshold=2000):
     )
     return thresh_image
 
+def set_raw_bone_window_threshold(image, lower_threshold=200, upper_threshold=2000):
+    # Create a new int32 array for the thresholded image
+    thresh_image = np.zeros_like(image, dtype=np.uint8)
+    
+    # Apply the thresholding
+    thresh_image[(image >= lower_threshold) & (image <= upper_threshold)] = 255
+    
+    return thresh_image
+
 
 def find_contours(thresholded_image):
     contours, _ = cv2.findContours(
@@ -425,13 +434,13 @@ def calculate_line_ratio(p1, p2, p3):
     return length1 / length2
 
 
-def process_image(image):
+def process_image(image, raw_image):
     if len(image.shape) == 2:
         gray_image = image
     else:
         gray_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
-    thresholded_image = set_bone_window_threshold(gray_image)
+    thresholded_image = set_raw_bone_window_threshold(raw_image)
     contours = find_contours(thresholded_image)
 
     if not contours:
@@ -523,19 +532,20 @@ def convert_to_uint8(image_array):
 
 def process_dicom_images(folder_path):
     series_paths = get_dicom_series_paths(folder_path)
-    best_series, best_series_file_names = find_series_with_most_slices(series_paths)
+    best_raw_series, best_series_file_names = find_series_with_most_slices(series_paths)
 
-    if best_series is not None:
-        uint8_series = convert_to_uint8(best_series)
+    if best_raw_series is not None:
+        uint8_series = convert_to_uint8(best_raw_series)
 
         ratios = []
         images = []
         valid_image_paths = []  # List to store paths of valid slices
 
         for slice_index in range(uint8_series.shape[0]):
-            image = uint8_series[slice_index]
+            uint8_image = uint8_series[slice_index]
+            raw_image = best_raw_series[slice_index]
             ratio, original_image, thresholded_image, overlay_image = process_image(
-                image
+                uint8_image, raw_image
             )
 
             if ratio is not None:

@@ -7,7 +7,7 @@
 - [x] Signed Distance
 - [x] Set each eye of the patient has opthalmopaty or not and save the results
 - [ ] fix errors and bugs
-- [ ] Lower threshold on thresholding or Apply threshold on DICOM data (200-1000)
+- [x] Lower threshold on thresholding or Apply threshold on DICOM data (200-1000)
 - [ ] Windowing -> (100, 50) ?
 - [ ] Bigger crop for segmentation
 - [x] ImageOrientationPatient
