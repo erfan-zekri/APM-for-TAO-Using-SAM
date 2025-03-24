@@ -384,14 +384,15 @@ def check_circles(eye_region, circles):
     for circle in circles[0]:
         input_point = np.array([[circle[0], circle[1]]])
         input_label = np.array([1])
-        mask = sam_segment_manual_point(eye_region, input_point, input_label)
+        masks, confidences = sam_segment_manual_point(eye_region, input_point, input_label)
         # TODO: apply largest connected component on each generated mask
-        
-        is_circle_, _ = is_circle(mask[0], threshold=0.8)
+        for mask in masks:
+            mask = largest_connected_component_mask(mask)
+        is_circle_, _ = is_circle(masks, threshold=0.8)
         eye = Eye(
             circle,
-            mask[0],
-            mask[1],
+            masks,
+            confidences,
             EyeSide.RIGHT if circle[0] < img_width / 2 else EyeSide.LEFT,
             is_circle_,
         )
