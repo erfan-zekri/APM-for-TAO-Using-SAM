@@ -347,6 +347,33 @@ def is_circle(mask, threshold=0.9):
 
     return is_circle, circularity
 
+def largest_connected_component_mask(mask):
+    # Find connected components
+    num_labels, labels_im = cv2.connectedComponents(mask.astype(np.uint8))
+    
+    # Variable to track the largest component
+    largest_component_size = 0
+    largest_component_label = 0
+
+    # Loop through each component
+    for label in range(1, num_labels):  # Start from 1 to skip the background
+        # Create a mask for the current component
+        component_mask = (labels_im == label).astype(np.uint8)
+
+        # Calculate the size of the component
+        component_size = np.sum(component_mask)
+
+        # Check if this component is the largest found so far
+        if component_size > largest_component_size:
+            largest_component_size = component_size
+            largest_component_label = label
+
+    # Create a mask for the largest component
+    if largest_component_label > 0:
+        return (labels_im == largest_component_label)
+    
+    return mask
+
 
 def check_circles(eye_region, circles):
     if circles is None or len(circles[0]) == 0:
@@ -357,12 +384,14 @@ def check_circles(eye_region, circles):
     for circle in circles[0]:
         input_point = np.array([[circle[0], circle[1]]])
         input_label = np.array([1])
-        mask = sam_segment_manual_point(eye_region, input_point, input_label)
-        is_circle_, _ = is_circle(mask[0], threshold=0.8)
+        masks, confidences = sam_segment_manual_point(eye_region, input_point, input_label)
+        for mask in masks:
+            mask = largest_connected_component_mask(mask)
+        is_circle_, _ = is_circle(masks, threshold=0.8)
         eye = Eye(
             circle,
-            mask[0],
-            mask[1],
+            masks,
+            confidences,
             EyeSide.RIGHT if circle[0] < img_width / 2 else EyeSide.LEFT,
             is_circle_,
         )
