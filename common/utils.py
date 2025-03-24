@@ -385,7 +385,6 @@ def check_circles(eye_region, circles):
         input_point = np.array([[circle[0], circle[1]]])
         input_label = np.array([1])
         masks, confidences = sam_segment_manual_point(eye_region, input_point, input_label)
-        # TODO: apply largest connected component on each generated mask
         for mask in masks:
             mask = largest_connected_component_mask(mask)
         is_circle_, _ = is_circle(masks, threshold=0.8)
