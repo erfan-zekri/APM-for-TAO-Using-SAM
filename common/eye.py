@@ -26,7 +26,7 @@ class Eye:
         self.eye_side = eye_side
 
         self.title = "Right" if eye_side == EyeSide.RIGHT else "Left"
-        self.mask, self.is_circle = self._best_mask()
+        self.mask, self.is_circle = self._best_mask(masks)
         self.mask_area = self.mask.sum()
         self.far_low_point = self._far_low_point()
         self.pixel_distance = None
