@@ -233,7 +233,7 @@ def filter_eye_region(regular_dict, canny_dict, img):
     cv2.rectangle(mask, (x_min, y_min), (x_max, y_max), 255, thickness=-1)
 
     # Apply mask to the original image
-    masked_img = cv2.bitwise_and(img, mask)
+    masked_img = cv2.bitwise_and(img, mask) * bone_mask
 
     return masked_img
 
@@ -286,12 +286,6 @@ def order_left_right_eyes(circles):
         circles[0, 1] = tmp
 
     return circles
-
-
-
-
-
-
 
 
 def largest_connected_component_mask(mask):
