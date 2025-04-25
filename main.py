@@ -16,6 +16,7 @@ from common.utils import get_pixel_spacing
 os_name = platform.system()
 
 DISEASED_THRESHOLD = 5
+RESULTS_PATH = "results"
 
 def eye_with_most_area(eyes: list[Eye], side: EyeSide):
     max_area = 0
@@ -65,9 +66,9 @@ def process_case(path, show=False):
 
 
 def main():
-    group_type = "Healthy"
+    group_type = "CTOrbitHealthy"
     root_path = (
-        rf"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive\{group_type}"
+        rf"E:\Work\MedicalScience\Projects\ophthalmology\Data\all\{group_type}"
     )
     df = pd.DataFrame(
         columns=[
@@ -93,8 +94,8 @@ def main():
             if not bool(int(os.getenv("SAVE_RESULTS"))):
                 continue
             # Save results
-            left_eye_result_path = os.path.join("dist", group_type, case, "Left.png")
-            right_eye_result_path = os.path.join("dist", group_type, case, "Right.png")
+            left_eye_result_path = os.path.join(RESULTS_PATH, group_type, case, "Left.png")
+            right_eye_result_path = os.path.join(RESULTS_PATH, group_type, case, "Right.png")
             best_left_eye.save_image(left_eye_result_path)
             best_right_eye.save_image(right_eye_result_path)
 
@@ -114,7 +115,7 @@ def main():
             logging.error(f"This error happened: {e}")
 
     if bool(int(os.getenv("SAVE_RESULTS"))):
-        df.to_csv(f"dist/{group_type}.csv", index=False)
+        df.to_csv(f"{RESULTS_PATH}/{group_type}.csv", index=False)
 
 
 if __name__ == "__main__":
