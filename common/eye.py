@@ -10,7 +10,7 @@ import numpy as np
 import cv2
 
 from common.all_enums import EyeSide
-from common.utils import is_circle as check_is_circle
+from common.functions import check_is_circle
 
 
 class FarLowPointSide(Enum):
