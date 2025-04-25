@@ -23,8 +23,8 @@ def eye_with_most_area(eyes: list[Eye], side: EyeSide):
     max_area_eye = None
     for eye in eyes:
         if eye.eye_side == side and eye.is_circle:
-            if max_area < eye.mask_areas[0]:
-                max_area = eye.mask_areas[0]
+            if max_area < eye.mask_area:
+                max_area = eye.mask_area
                 max_area_eye = eye
     return max_area_eye
 
