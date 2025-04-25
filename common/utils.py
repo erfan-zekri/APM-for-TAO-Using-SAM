@@ -31,8 +31,8 @@ def apply_window_level(image, window_width=400, window_level=20):
 
 
 def regular_threshold(img):
-    # blurred = cv2.GaussianBlur(img, (5, 5), 0)
-    _, thresholded = cv2.threshold(img, 127, 255, cv2.THRESH_BINARY)
+    blurred = cv2.GaussianBlur(img, (5, 5), 0)
+    _, thresholded = cv2.threshold(blurred, 250, 255, cv2.THRESH_BINARY)
     return thresholded
 
 
@@ -220,20 +220,20 @@ def filter_eye_region(regular_dict, canny_dict, img):
     y_distance = abs(nose_tip[1] - right_bone[1])
 
     # Adjust fourth point (move it higher than right bone tip)
-    fourth_point = (nose_tip[0], right_bone[1] + int(y_distance * 0.75))  
+    fourth_point = (nose_tip[0], right_bone[1] + int(y_distance * 0.75))
 
     # Define rectangle coordinates
     x_min = min(left_bone[0], right_bone[0])
     x_max = max(left_bone[0], right_bone[0])
-    y_min = min(nose_tip[1], fourth_point[1])  
-    y_max = max(nose_tip[1], fourth_point[1])  
+    y_min = min(nose_tip[1], fourth_point[1])
+    y_max = max(nose_tip[1], fourth_point[1])
 
     # Create mask and draw rectangle
     mask = np.zeros_like(img, dtype=np.uint8)
     cv2.rectangle(mask, (x_min, y_min), (x_max, y_max), 255, thickness=-1)
 
     # Apply mask to the original image
-    masked_img = cv2.bitwise_and(img, mask) 
+    masked_img = cv2.bitwise_and(img, mask) * bone_mask
 
     return masked_img
 
@@ -288,59 +288,10 @@ def order_left_right_eyes(circles):
     return circles
 
 
-def preprocess_mask(mask):
-    """
-    Preprocess the mask to ensure it is a binary image with a single channel.
-
-    Parameters:
-    mask (numpy.ndarray): The original mask.
-
-    Returns:
-    numpy.ndarray: The processed mask ready for contour detection.
-    """
-    # Check the number of channels and dimensions
-    if len(mask.shape) > 2:
-        if mask.shape[0] > 1:
-            # If the mask has multiple channels, take the first one or convert it to grayscale
-            # mask = cv2.cvtColor(
-            #     mask, cv2.COLOR_BGR2GRAY
-            # )  # Alternatively, cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)
-            mask = mask[0]
-        else:
-            # If the mask is 3D but has a single channel (e.g., shape (height, width, 1)), squeeze the channel
-            mask = np.squeeze(mask, axis=-1)
-
-    # Ensure the mask is binary (0s and 255s)
-    if mask.dtype != np.uint8:
-        mask = mask.astype(np.uint8) * 255
-        # mask = cv2.normalize(mask, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-
-    _, binary_mask = cv2.threshold(mask, 127, 255, cv2.THRESH_BINARY)
-
-    return binary_mask
-
-
-def is_circle(mask, threshold=0.9):
-    mask = preprocess_mask(mask)  # Preprocess the mask before finding contours
-
-    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
-    if len(contours) == 0:
-        return False, 0.0
-
-    cnt = max(contours, key=cv2.contourArea)
-    contour_area = cv2.contourArea(cnt)
-    (x, y), radius = cv2.minEnclosingCircle(cnt)
-    circle_area = np.pi * (radius**2)
-    circularity = contour_area / circle_area
-    is_circle = circularity >= threshold
-
-    return is_circle, circularity
-
 def largest_connected_component_mask(mask):
     # Find connected components
     num_labels, labels_im = cv2.connectedComponents(mask.astype(np.uint8))
-    
+
     # Variable to track the largest component
     largest_component_size = 0
     largest_component_label = 0
@@ -360,8 +311,8 @@ def largest_connected_component_mask(mask):
 
     # Create a mask for the largest component
     if largest_component_label > 0:
-        return (labels_im == largest_component_label)
-    
+        return labels_im == largest_component_label
+
     return mask
 
 
@@ -374,28 +325,22 @@ def check_circles(eye_region, circles):
     for circle in circles[0]:
         input_point = np.array([[circle[0], circle[1]]])
         input_label = np.array([1])
-        masks, confidences = sam_segment_manual_point(eye_region, input_point, input_label)
+        masks, confidences = sam_segment_manual_point(
+            eye_region, input_point, input_label
+        )
         for mask in masks:
             mask = largest_connected_component_mask(mask)
-        is_circle_, _ = is_circle(masks, threshold=0.8)
-        eye = Eye(
-            circle,
-            masks,
-            confidences,
-            EyeSide.RIGHT if circle[0] < img_width / 2 else EyeSide.LEFT,
-            is_circle_,
+
+        eyes.append(
+            Eye(
+                circle,
+                masks,
+                confidences,
+                EyeSide.RIGHT if circle[0] < img_width / 2 else EyeSide.LEFT,
+            )
         )
 
-        eyes.append(eye)
-
     return eyes
-
-
-def check_masks(mask1, mask2, threshold=0.9):
-    is_circle1, _ = is_circle(mask1, threshold)
-    is_circle2, _ = is_circle(mask2, threshold)
-
-    return is_circle1, is_circle2
 
 
 def find_longest_consecutive_green_sequence(ratios):
@@ -428,13 +373,14 @@ def set_bone_window_threshold(image, lower_threshold=200, upper_threshold=2000):
     )
     return thresh_image
 
+
 def set_raw_bone_window_threshold(image, lower_threshold=200, upper_threshold=2000):
     # Create a new int32 array for the thresholded image
     thresh_image = np.zeros_like(image, dtype=np.uint8)
-    
+
     # Apply the thresholding
     thresh_image[(image >= lower_threshold) & (image <= upper_threshold)] = 255
-    
+
     return thresh_image
 
 

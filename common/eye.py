@@ -1,5 +1,6 @@
 from enum import Enum
 import logging
+from typing import Tuple
 import os
 import math
 
@@ -9,6 +10,7 @@ import numpy as np
 import cv2
 
 from common.all_enums import EyeSide
+from common.functions import check_is_circle
 
 
 class FarLowPointSide(Enum):
@@ -18,21 +20,24 @@ class FarLowPointSide(Enum):
 
 
 class Eye:
-    def __init__(
-        self, circle, masks, confidences, eye_side: EyeSide, is_circle
-    ) -> None:
+    def __init__(self, circle, masks, confidences, eye_side: EyeSide) -> None:
         self.circle = circle
-        self.masks = masks
         self.confidences = confidences
         self.eye_side = eye_side
-        self.is_circle = is_circle
 
         self.title = "Right" if eye_side == EyeSide.RIGHT else "Left"
-        self.mask_areas = [mask.sum() for mask in masks]
+        self.mask, self.is_circle = self._best_mask(masks)
+        self.mask_area = self.mask.sum()
         self.far_low_point = self._far_low_point()
-
         self.pixel_distance = None
         self.mm_distance = None
+
+    def _best_mask(self, masks) -> Tuple[np.ndarray, bool]:
+        for mask in masks:
+            is_circle, _ = check_is_circle(mask, threshold=0.8)
+            if is_circle:
+                return mask, True
+        return masks[0], False
 
     def create_image(self, bone_img, horizontal_point1, horizontal_point2):
         fig, axs = plt.subplots()
@@ -42,7 +47,7 @@ class Eye:
 
         # Display the images and scatter points
         axs.imshow(bone_img, cmap="gray")
-        axs.imshow(self.masks[0], cmap="jet", alpha=0.5)
+        axs.imshow(self.mask, cmap="jet", alpha=0.5)
         axs.scatter(self.far_low_point[0], self.far_low_point[1], c="red")
         axs.plot(
             [horizontal_point1[0], horizontal_point2[0]],
@@ -123,7 +128,7 @@ class Eye:
 
     def _far_low_point(self):
         # Find indices where mask is True
-        true_indices = np.argwhere(self.masks[0])
+        true_indices = np.argwhere(self.mask)
 
         # Find the index with the maximum y (the last row)
         # Assuming y corresponds to the second axis (row) and x to the first axis (column)

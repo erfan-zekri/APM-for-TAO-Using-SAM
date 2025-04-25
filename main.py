@@ -18,13 +18,14 @@ os_name = platform.system()
 DISEASED_THRESHOLD = 5
 RESULTS_PATH = "results"
 
+
 def eye_with_most_area(eyes: list[Eye], side: EyeSide):
     max_area = 0
     max_area_eye = None
     for eye in eyes:
         if eye.eye_side == side and eye.is_circle:
-            if max_area < eye.mask_areas[0]:
-                max_area = eye.mask_areas[0]
+            if max_area < eye.mask_area:
+                max_area = eye.mask_area
                 max_area_eye = eye
     return max_area_eye
 
@@ -67,9 +68,7 @@ def process_case(path, show=False):
 
 def main():
     group_type = "CTOrbitHealthy"
-    root_path = (
-        rf"E:\Work\MedicalScience\Projects\ophthalmology\Data\all\{group_type}"
-    )
+    root_path = rf"E:\Work\MedicalScience\Projects\ophthalmology\Data\all\{group_type}"
     df = pd.DataFrame(
         columns=[
             "Case",
@@ -94,21 +93,32 @@ def main():
             if not bool(int(os.getenv("SAVE_RESULTS"))):
                 continue
             # Save results
-            left_eye_result_path = os.path.join(RESULTS_PATH, group_type, case, "Left.png")
-            right_eye_result_path = os.path.join(RESULTS_PATH, group_type, case, "Right.png")
-            best_left_eye.save_image(left_eye_result_path)
-            best_right_eye.save_image(right_eye_result_path)
+            if best_left_eye:
+                left_eye_result_path = os.path.join(
+                    RESULTS_PATH, group_type, case, "Left.png"
+                )
+                best_left_eye.save_image(left_eye_result_path)
+
+            if best_right_eye:
+                right_eye_result_path = os.path.join(
+                    RESULTS_PATH, group_type, case, "Right.png"
+                )
+                best_right_eye.save_image(right_eye_result_path)
 
             df.loc[idx] = [
                 case,
-                best_left_eye.mm_distance,
-                best_right_eye.mm_distance,
-                best_left_eye.pixel_distance,
-                best_right_eye.pixel_distance,
-                left_eye_result_path,
-                right_eye_result_path,
-                "True" if best_left_eye.mm_distance < DISEASED_THRESHOLD else "False",
-                "True" if best_right_eye.mm_distance < DISEASED_THRESHOLD else "False",
+                best_left_eye.mm_distance if best_left_eye else "",
+                best_right_eye.mm_distance if best_right_eye else "",
+                best_left_eye.pixel_distance if best_left_eye else "",
+                best_right_eye.pixel_distance if best_right_eye else "",
+                left_eye_result_path if best_left_eye else "",
+                right_eye_result_path if best_right_eye else "",
+                ("True" if best_left_eye.mm_distance < DISEASED_THRESHOLD else "False")
+                if best_left_eye
+                else "",
+                ("True" if best_right_eye.mm_distance < DISEASED_THRESHOLD else "False")
+                if best_right_eye
+                else "",
             ]
             idx += 1
         except Exception as e:
