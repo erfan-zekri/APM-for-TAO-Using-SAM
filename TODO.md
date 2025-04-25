@@ -11,9 +11,9 @@
 - [x] StudyInstanceUID
 - [x] Remove outliers in mask
 - [x] Bigger crop for segmentation
-- [ ] fix errors and bugs
+- [x] check is_circle on all masks
+- [x] fix errors and bugs
 - [ ] Windowing -> (100, 50) ?
-- [ ] check is_circle on all masks
 - [ ] check is_circle on SAM1, SAM2
 - [ ] Windowing before circle Detection -> Segmentation on normal data
 - [ ] Solve None Ratio
