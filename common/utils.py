@@ -31,9 +31,9 @@ def apply_window_level(image, window_width=400, window_level=20):
 
 
 def regular_threshold(img):
-    blurred = cv2.GaussianBlur(img, (5, 5), 0)
-    _, th = cv2.threshold(blurred, 250, 255, cv2.THRESH_BINARY)
-    return th
+    # blurred = cv2.GaussianBlur(img, (5, 5), 0)
+    _, thresholded = cv2.threshold(img, 127, 255, cv2.THRESH_BINARY)
+    return thresholded
 
 
 def canny_threshold(img):
@@ -212,38 +212,28 @@ def filter_eye_region(regular_dict, canny_dict, img):
     bone_mask = regular_threshold(img)
     bone_mask = cv2.bitwise_not(bone_mask)
 
-    left_bone = regular_dict["points"][1]
-    left_eye = canny_dict["points"][1]
-    nose_tip = canny_dict["points"][0]
-    right_bone = regular_dict["points"][2]
-    right_eye = canny_dict["points"][2]
-    base = base_point(nose_tip, left_bone, right_bone)
-    left_link = get_left_link(left_eye, left_bone)
-    right_link = get_right_link(right_eye, right_bone)
+    left_bone = regular_dict["points"][1]  # Left bone tip
+    right_bone = regular_dict["points"][2]  # Right bone tip
+    nose_tip = canny_dict["points"][0]  # Nose tip
 
-    # Define the points of the polygon
-    points = np.array(
-        [
-            left_eye,
-            nose_tip,
-            right_eye,
-            right_bone,
-            right_link,
-            base,
-            left_link,
-            left_bone,
-        ],
-        dtype=np.int32,
-    )
+    # Calculate height between nose tip and right bone
+    y_distance = abs(nose_tip[1] - right_bone[1])
 
-    # Create a mask image
-    mask = np.zeros_like(img)
+    # Adjust fourth point (move it higher than right bone tip)
+    fourth_point = (nose_tip[0], right_bone[1] + int(y_distance * 0.75))  
 
-    # Fill the polygon
-    cv2.fillPoly(mask, [points], 255)
+    # Define rectangle coordinates
+    x_min = min(left_bone[0], right_bone[0])
+    x_max = max(left_bone[0], right_bone[0])
+    y_min = min(nose_tip[1], fourth_point[1])  
+    y_max = max(nose_tip[1], fourth_point[1])  
 
-    # Apply the mask to the original image
-    masked_img = cv2.bitwise_and(img, mask) * bone_mask
+    # Create mask and draw rectangle
+    mask = np.zeros_like(img, dtype=np.uint8)
+    cv2.rectangle(mask, (x_min, y_min), (x_max, y_max), 255, thickness=-1)
+
+    # Apply mask to the original image
+    masked_img = cv2.bitwise_and(img, mask) 
 
     return masked_img
 
