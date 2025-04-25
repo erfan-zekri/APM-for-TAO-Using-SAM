@@ -10,9 +10,9 @@
 - [x] ImageOrientationPatient
 - [x] StudyInstanceUID
 - [x] Remove outliers in mask
+- [x] Bigger crop for segmentation
 - [ ] fix errors and bugs
 - [ ] Windowing -> (100, 50) ?
-- [ ] Bigger crop for segmentation
 - [ ] check is_circle on all masks
 - [ ] check is_circle on SAM1, SAM2
 - [ ] Windowing before circle Detection -> Segmentation on normal data
