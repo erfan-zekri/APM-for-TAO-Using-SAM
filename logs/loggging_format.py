@@ -1,7 +1,7 @@
 import logging
 
 # Set up the root logger
-logging.basicConfig(level=logging.DEBUG)  # Set the logging level for the root logger
+logging.basicConfig(level=logging.INFO)  # Set the logging level for the root logger
 
 # Create a file handler
 file_handler = logging.FileHandler('app.log', mode='w')  # Append mode
