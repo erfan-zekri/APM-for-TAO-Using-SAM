@@ -174,7 +174,7 @@ def calculate_triangle_area(pt1, pt2, pt3):
 
 
 def ratio_is_fine(ratio):
-    return ratio > 0.9 and ratio < 1.1
+    return ratio > 0.88 and ratio < 1.1
 
 
 def good_slice(eval_dict_regular, eval_dict_canny):
@@ -351,7 +351,7 @@ def find_longest_consecutive_green_sequence(ratios):
     current_start = 0
 
     for i, ratio in enumerate(ratios):
-        if 0.88 <= ratio <= 1.1:
+        if ratio_is_fine(ratio):
             if current_length == 0:
                 current_start = i
             current_length += 1
@@ -428,7 +428,7 @@ def process_image(image, raw_image):
     ratio = calculate_line_ratio(left_point, top_point, right_point)
 
     status_text = f"Ratio: {ratio:.2f}"
-    if 0.88 <= ratio <= 1.1:
+    if ratio_is_fine(ratio):
         status_text += " (OK)"
         flag_color = (0, 255, 0)
     else:
