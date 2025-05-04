@@ -1,4 +1,5 @@
 import math
+import logging
 
 import cv2
 import numpy as np
@@ -154,11 +155,11 @@ def mark_bones(bone_thresh, src, color, verbose=False, bone=None):
         #         else:
         #             angle = 0.0
         if verbose:
-            print(f"{'-' * 10} {color} {'-' * 10}")
-            print(f"Length of left leg: {eval_dict['length_left']:0.2f}")
-            print(f"Length of right leg: {eval_dict['length_right']:0.2f}")
-            print(f"Ratio of lengths (left/right): {eval_dict['ratio']:0.2f}")
-    #             print(f"Angle between the legs: {eval_dict['angle']:0.2f}\n")
+            logging.info(f"{'-' * 10} {color} {'-' * 10}")
+            logging.info(f"Length of left leg: {eval_dict['length_left']:0.2f}")
+            logging.info(f"Length of right leg: {eval_dict['length_right']:0.2f}")
+            logging.info(f"Ratio of lengths (left/right): {eval_dict['ratio']:0.2f}")
+    #             logging.info(f"Angle between the legs: {eval_dict['angle']:0.2f}\n")
 
     return src_rgb, eval_dict
 
@@ -271,7 +272,7 @@ def detect_circles(gray, img):
             cv2.circle(src, center, 1, (0, 100, 100), 3)  # center
             cv2.circle(src, center, radius, (255, 0, 255), 3)  # outline
 
-        print("Number of circles: ", len(circles[0, :]))
+        logging.info("Number of circles: ", len(circles[0, :]))
     return src, circles
 
 
@@ -409,7 +410,7 @@ def process_image(image, raw_image):
     contours = find_contours(thresholded_image)
 
     if not contours:
-        print("No contours found")
+        logging.warning("No contours found")
         return None, gray_image, thresholded_image, gray_image
 
     top_point = top_most_contour(contours)
@@ -520,7 +521,7 @@ def process_dicom_images(folder_path):
                     best_series_file_names[slice_index]
                 )  # Store the path if ratio is valid
 
-                print(f"Slice {slice_index}: Calculated ratio: {ratio}")
+                logging.info(f"Slice {slice_index}: Calculated ratio: {ratio}")
             else:
                 ratios.append(None)
                 images.append(None)
@@ -528,7 +529,7 @@ def process_dicom_images(folder_path):
         start, length = find_longest_consecutive_green_sequence(ratios)
 
         if length > 0:
-            print(
+            logging.info(
                 f"Longest consecutive green sequence starts at index {start} with length {length}."
             )
             green_images = images[start : start + length]
@@ -540,10 +541,10 @@ def process_dicom_images(folder_path):
                 green_image_paths,
             )  # Return both green images and their paths
         else:
-            print("No consecutive green sequences found.")
+            logging.warning("No consecutive green sequences found.")
             return [], []
     else:
-        print("No DICOM series found.")
+        logging.warning("No DICOM series found.")
         return [], []
 
 

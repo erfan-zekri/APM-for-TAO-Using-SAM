@@ -1,3 +1,4 @@
+import logging
 import pandas as pd
 import pydicom as dcm
 from glob import glob
@@ -12,8 +13,7 @@ def get_all_image_paths(root_path=None):
 
     all_paths = glob(f"{root_path}/**/*.dcm", recursive=True)
 
-    print(f"All Images: {len(all_paths)}")
-    print(f"Sample Path: {all_paths[0]}")
+    logging.info(f"All Images: {len(all_paths)}, Sample Path: {all_paths[0]}")
 
     return all_paths
 
