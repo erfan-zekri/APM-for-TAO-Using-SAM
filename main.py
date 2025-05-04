@@ -12,8 +12,10 @@ from processor import process
 from common.all_enums import EyeSide
 from common.eye import Eye
 from common.utils import get_pixel_spacing
+from logs import loggging_format
 
 os_name = platform.system()
+
 
 DISEASED_THRESHOLD = 5
 RESULTS_PATH = "results"
@@ -126,6 +128,9 @@ def main():
 
     if bool(int(os.getenv("SAVE_RESULTS"))):
         df.to_csv(f"{RESULTS_PATH}/{group_type}.csv", index=False)
+
+    for handler in logging.getLogger().handlers:
+        handler.flush()
 
 
 if __name__ == "__main__":

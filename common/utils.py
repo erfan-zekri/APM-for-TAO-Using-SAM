@@ -1,4 +1,5 @@
 import math
+import logging
 
 import cv2
 import numpy as np
@@ -154,11 +155,11 @@ def mark_bones(bone_thresh, src, color, verbose=False, bone=None):
         #         else:
         #             angle = 0.0
         if verbose:
-            print(f"{'-' * 10} {color} {'-' * 10}")
-            print(f"Length of left leg: {eval_dict['length_left']:0.2f}")
-            print(f"Length of right leg: {eval_dict['length_right']:0.2f}")
-            print(f"Ratio of lengths (left/right): {eval_dict['ratio']:0.2f}")
-    #             print(f"Angle between the legs: {eval_dict['angle']:0.2f}\n")
+            logging.info(f"{'-' * 10} {color} {'-' * 10}")
+            logging.info(f"Length of left leg: {eval_dict['length_left']:0.2f}")
+            logging.info(f"Length of right leg: {eval_dict['length_right']:0.2f}")
+            logging.info(f"Ratio of lengths (left/right): {eval_dict['ratio']:0.2f}")
+    #             logging.info(f"Angle between the legs: {eval_dict['angle']:0.2f}\n")
 
     return src_rgb, eval_dict
 
@@ -173,7 +174,7 @@ def calculate_triangle_area(pt1, pt2, pt3):
 
 
 def ratio_is_fine(ratio):
-    return ratio > 0.9 and ratio < 1.1
+    return ratio > 0.88 and ratio < 1.1
 
 
 def good_slice(eval_dict_regular, eval_dict_canny):
@@ -271,7 +272,7 @@ def detect_circles(gray, img):
             cv2.circle(src, center, 1, (0, 100, 100), 3)  # center
             cv2.circle(src, center, radius, (255, 0, 255), 3)  # outline
 
-        print("Number of circles: ", len(circles[0, :]))
+        logging.info(f"Number of circles: {len(circles[0, :])}")
     return src, circles
 
 
@@ -350,7 +351,7 @@ def find_longest_consecutive_green_sequence(ratios):
     current_start = 0
 
     for i, ratio in enumerate(ratios):
-        if 0.88 <= ratio <= 1.1:
+        if ratio_is_fine(ratio):
             if current_length == 0:
                 current_start = i
             current_length += 1
@@ -409,7 +410,7 @@ def process_image(image, raw_image):
     contours = find_contours(thresholded_image)
 
     if not contours:
-        print("No contours found")
+        logging.warning("No contours found")
         return None, gray_image, thresholded_image, gray_image
 
     top_point = top_most_contour(contours)
@@ -427,7 +428,7 @@ def process_image(image, raw_image):
     ratio = calculate_line_ratio(left_point, top_point, right_point)
 
     status_text = f"Ratio: {ratio:.2f}"
-    if 0.88 <= ratio <= 1.1:
+    if ratio_is_fine(ratio):
         status_text += " (OK)"
         flag_color = (0, 255, 0)
     else:
@@ -499,52 +500,53 @@ def process_dicom_images(folder_path):
     series_paths = get_dicom_series_paths(folder_path)
     best_raw_series, best_series_file_names = find_series_with_most_slices(series_paths)
 
-    if best_raw_series is not None:
-        uint8_series = convert_to_uint8(best_raw_series)
-
-        ratios = []
-        images = []
-        valid_image_paths = []  # List to store paths of valid slices
-
-        for slice_index in range(uint8_series.shape[0]):
-            uint8_image = uint8_series[slice_index]
-            raw_image = best_raw_series[slice_index]
-            ratio, original_image, thresholded_image, overlay_image = process_image(
-                uint8_image, raw_image
-            )
-
-            if ratio is not None:
-                ratios.append(ratio)
-                images.append(overlay_image)
-                valid_image_paths.append(
-                    best_series_file_names[slice_index]
-                )  # Store the path if ratio is valid
-
-                print(f"Slice {slice_index}: Calculated ratio: {ratio}")
-            else:
-                ratios.append(None)
-                images.append(None)
-
-        start, length = find_longest_consecutive_green_sequence(ratios)
-
-        if length > 0:
-            print(
-                f"Longest consecutive green sequence starts at index {start} with length {length}."
-            )
-            green_images = images[start : start + length]
-            green_image_paths = valid_image_paths[
-                start : start + length
-            ]  # Get paths of the green images
-            return (
-                green_images,
-                green_image_paths,
-            )  # Return both green images and their paths
-        else:
-            print("No consecutive green sequences found.")
-            return [], []
-    else:
-        print("No DICOM series found.")
+    if best_raw_series is None:
+        logging.warning("No DICOM series found.")
         return [], []
+    
+    uint8_series = convert_to_uint8(best_raw_series)
+
+    ratios = []
+    images = []
+    valid_image_paths = []  # List to store paths of valid slices
+
+    for slice_index in range(uint8_series.shape[0]):
+        uint8_image = uint8_series[slice_index]
+        raw_image = best_raw_series[slice_index]
+        ratio, original_image, thresholded_image, overlay_image = process_image(
+            uint8_image, raw_image
+        )
+
+        if ratio is not None:
+            ratios.append(ratio)
+            images.append(overlay_image)
+            valid_image_paths.append(
+                best_series_file_names[slice_index]
+            )  # Store the path if ratio is valid
+
+            logging.info(f"Slice {slice_index}: Calculated ratio: {ratio}")
+        else:
+            ratios.append(None)
+            images.append(None)
+
+    start, length = find_longest_consecutive_green_sequence(ratios)
+
+    if length > 0:
+        logging.info(
+            f"Longest consecutive green sequence starts at index {start} with length {length}."
+        )
+        green_images = images[start : start + length]
+        green_image_paths = valid_image_paths[
+            start : start + length
+        ]  # Get paths of the green images
+        return (
+            green_images,
+            green_image_paths,
+        )  # Return both green images and their paths
+    else:
+        logging.warning("No consecutive green sequences found.")
+        return [], []
+        
 
 
 def get_pixel_spacing(file_paths):
