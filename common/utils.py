@@ -500,52 +500,53 @@ def process_dicom_images(folder_path):
     series_paths = get_dicom_series_paths(folder_path)
     best_raw_series, best_series_file_names = find_series_with_most_slices(series_paths)
 
-    if best_raw_series is not None:
-        uint8_series = convert_to_uint8(best_raw_series)
-
-        ratios = []
-        images = []
-        valid_image_paths = []  # List to store paths of valid slices
-
-        for slice_index in range(uint8_series.shape[0]):
-            uint8_image = uint8_series[slice_index]
-            raw_image = best_raw_series[slice_index]
-            ratio, original_image, thresholded_image, overlay_image = process_image(
-                uint8_image, raw_image
-            )
-
-            if ratio is not None:
-                ratios.append(ratio)
-                images.append(overlay_image)
-                valid_image_paths.append(
-                    best_series_file_names[slice_index]
-                )  # Store the path if ratio is valid
-
-                logging.info(f"Slice {slice_index}: Calculated ratio: {ratio}")
-            else:
-                ratios.append(None)
-                images.append(None)
-
-        start, length = find_longest_consecutive_green_sequence(ratios)
-
-        if length > 0:
-            logging.info(
-                f"Longest consecutive green sequence starts at index {start} with length {length}."
-            )
-            green_images = images[start : start + length]
-            green_image_paths = valid_image_paths[
-                start : start + length
-            ]  # Get paths of the green images
-            return (
-                green_images,
-                green_image_paths,
-            )  # Return both green images and their paths
-        else:
-            logging.warning("No consecutive green sequences found.")
-            return [], []
-    else:
+    if best_raw_series is None:
         logging.warning("No DICOM series found.")
         return [], []
+    
+    uint8_series = convert_to_uint8(best_raw_series)
+
+    ratios = []
+    images = []
+    valid_image_paths = []  # List to store paths of valid slices
+
+    for slice_index in range(uint8_series.shape[0]):
+        uint8_image = uint8_series[slice_index]
+        raw_image = best_raw_series[slice_index]
+        ratio, original_image, thresholded_image, overlay_image = process_image(
+            uint8_image, raw_image
+        )
+
+        if ratio is not None:
+            ratios.append(ratio)
+            images.append(overlay_image)
+            valid_image_paths.append(
+                best_series_file_names[slice_index]
+            )  # Store the path if ratio is valid
+
+            logging.info(f"Slice {slice_index}: Calculated ratio: {ratio}")
+        else:
+            ratios.append(None)
+            images.append(None)
+
+    start, length = find_longest_consecutive_green_sequence(ratios)
+
+    if length > 0:
+        logging.info(
+            f"Longest consecutive green sequence starts at index {start} with length {length}."
+        )
+        green_images = images[start : start + length]
+        green_image_paths = valid_image_paths[
+            start : start + length
+        ]  # Get paths of the green images
+        return (
+            green_images,
+            green_image_paths,
+        )  # Return both green images and their paths
+    else:
+        logging.warning("No consecutive green sequences found.")
+        return [], []
+        
 
 
 def get_pixel_spacing(file_paths):
