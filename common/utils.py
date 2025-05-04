@@ -272,7 +272,7 @@ def detect_circles(gray, img):
             cv2.circle(src, center, 1, (0, 100, 100), 3)  # center
             cv2.circle(src, center, radius, (255, 0, 255), 3)  # outline
 
-        logging.info("Number of circles: ", len(circles[0, :]))
+        logging.info(f"Number of circles: {len(circles[0, :])}")
     return src, circles
 
 
