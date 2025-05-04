@@ -15,6 +15,14 @@ from common.utils import get_pixel_spacing
 
 os_name = platform.system()
 
+logging.basicConfig(
+    filename='app.log',  # Name of the log file
+    filemode='w',        # Append mode; use 'w' to overwrite
+    format='%(asctime)s - %(levelname)s - %(message)s',  # Log message format
+    level=logging.DEBUG   # Set the logging level
+)
+
+
 DISEASED_THRESHOLD = 5
 RESULTS_PATH = "results"
 
