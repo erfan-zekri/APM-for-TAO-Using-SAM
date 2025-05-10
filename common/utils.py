@@ -400,7 +400,9 @@ def process_image(image, raw_image):
     else:
         gray_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
-    thresholded_image = set_raw_bone_window_threshold(raw_image)
+    windowed = np.clip(raw_image, 170, 1000)
+    windowed_unit8 = convert_to_uint8(windowed)
+    thresholded_image = set_bone_window_threshold(windowed_unit8)
     contours = find_contours(thresholded_image)
 
     if not contours:
@@ -411,6 +413,8 @@ def process_image(image, raw_image):
     right_point = right_most_contour(contours, top_point)
     left_point = left_most_contour(contours, top_point)
 
+    ratio = calculate_line_ratio(left_point, top_point, right_point)
+
     overlay_image = cv2.cvtColor(gray_image, cv2.COLOR_GRAY2BGR)
     cv2.line(overlay_image, left_point, top_point, (255, 0, 0), 2)
     cv2.line(overlay_image, top_point, right_point, (255, 0, 0), 2)
@@ -418,8 +422,6 @@ def process_image(image, raw_image):
 
     for point in [left_point, top_point, right_point]:
         cv2.circle(overlay_image, point, 5, (0, 255, 0), -1)
-
-    ratio = calculate_line_ratio(left_point, top_point, right_point)
 
     status_text = f"Ratio: {ratio:.2f}"
     if ratio_is_fine(ratio):
