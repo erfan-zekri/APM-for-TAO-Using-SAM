@@ -174,7 +174,7 @@ def calculate_triangle_area(pt1, pt2, pt3):
 
 
 def ratio_is_fine(ratio):
-    return ratio > 0.88 and ratio < 1.1
+    return ratio > 0.8 and ratio < 1.2
 
 
 def good_slice(eval_dict_regular, eval_dict_canny):
@@ -351,6 +351,8 @@ def find_longest_consecutive_green_sequence(ratios):
     current_start = 0
 
     for i, ratio in enumerate(ratios):
+        if ratio is None or not np.isfinite(ratio):
+            continue
         if ratio_is_fine(ratio):
             if current_length == 0:
                 current_start = i
