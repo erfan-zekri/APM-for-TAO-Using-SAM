@@ -60,7 +60,6 @@ def top_most_contour(contours):
 
 def left_most_contour(contours, tp_pt):
     img_size = 512
-    lt_ct = contours[0]
     lt_pt = np.array([img_size, img_size])
     min_dist = np.sqrt(img_size**2 + img_size**2)
     for cont in contours:
@@ -69,7 +68,6 @@ def left_most_contour(contours, tp_pt):
             dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
             if dist < min_dist and dist_tp > 100:
                 min_dist = dist
-                lt_ct = cont
                 lt_pt = pt
     return tuple(lt_pt)
 
