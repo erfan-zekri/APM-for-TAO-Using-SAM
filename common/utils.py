@@ -47,14 +47,11 @@ def canny_threshold(img):
 
 
 def top_most_contour(contours):
-    top_cont = contours[0]
     top_point = np.array([1000, 1000])
     for cont in contours:
         for pt in cont.squeeze(1):
             if pt[1] < top_point[1]:
-                top_cont = cont
                 top_point = pt
-
     return tuple(top_point)
 
 
