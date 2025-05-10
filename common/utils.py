@@ -505,7 +505,7 @@ def process_dicom_images(folder_path):
     if best_raw_series is None:
         logging.warning("No DICOM series found.")
         return [], []
-    
+
     uint8_series = convert_to_uint8(best_raw_series)
 
     ratios = []
@@ -548,7 +548,6 @@ def process_dicom_images(folder_path):
     else:
         logging.warning("No consecutive green sequences found.")
         return [], []
-        
 
 
 def get_pixel_spacing(file_paths):
