@@ -474,13 +474,11 @@ def find_series_with_most_slices(series_paths):
         if num_slices > max_slices:
             max_slices = num_slices
             best_series = image_array
-            best_series_file_names = (
-                file_names  # Store the file paths of the current best series
-            )
+            best_series_file_names = file_names
     return (
         best_series,
         best_series_file_names,
-    )  # Return both the image array and file paths
+    )
 
 
 def convert_to_uint8(image_array):
