@@ -67,7 +67,7 @@ class Eye:
         self.image_data = self.image_data.reshape(
             fig.canvas.get_width_height()[::-1] + (3,)
         )
-        plt.close(fig)
+        plt.close('all')
 
     def save_image(self, file_path):
         # Create directory if it does not exist
