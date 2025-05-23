@@ -47,20 +47,16 @@ def canny_threshold(img):
 
 
 def top_most_contour(contours):
-    top_cont = contours[0]
     top_point = np.array([1000, 1000])
     for cont in contours:
         for pt in cont.squeeze(1):
             if pt[1] < top_point[1]:
-                top_cont = cont
                 top_point = pt
-
     return tuple(top_point)
 
 
 def left_most_contour(contours, tp_pt):
     img_size = 512
-    lt_ct = contours[0]
     lt_pt = np.array([img_size, img_size])
     min_dist = np.sqrt(img_size**2 + img_size**2)
     for cont in contours:
@@ -69,14 +65,12 @@ def left_most_contour(contours, tp_pt):
             dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
             if dist < min_dist and dist_tp > 100:
                 min_dist = dist
-                lt_ct = cont
                 lt_pt = pt
     return tuple(lt_pt)
 
 
 def right_most_contour(contours, tp_pt):
     img_size = 512
-    rt_ct = contours[0]
     rt_pt = np.array([img_size, img_size])
     min_dist = np.sqrt(img_size**2 + img_size**2)
     for cont in contours:
@@ -85,9 +79,7 @@ def right_most_contour(contours, tp_pt):
             dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
             if dist < min_dist and dist_tp > 100:
                 min_dist = dist
-                rt_ct = cont
                 rt_pt = pt
-
     return tuple(rt_pt)
 
 
@@ -174,7 +166,7 @@ def calculate_triangle_area(pt1, pt2, pt3):
 
 
 def ratio_is_fine(ratio):
-    return ratio > 0.88 and ratio < 1.1
+    return ratio > 0.8 and ratio < 1.2
 
 
 def good_slice(eval_dict_regular, eval_dict_canny):
@@ -351,6 +343,8 @@ def find_longest_consecutive_green_sequence(ratios):
     current_start = 0
 
     for i, ratio in enumerate(ratios):
+        if ratio is None or not np.isfinite(ratio):
+            continue
         if ratio_is_fine(ratio):
             if current_length == 0:
                 current_start = i
@@ -406,7 +400,9 @@ def process_image(image, raw_image):
     else:
         gray_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
-    thresholded_image = set_raw_bone_window_threshold(raw_image)
+    windowed = np.clip(raw_image, 170, 1000)
+    windowed_unit8 = convert_to_uint8(windowed)
+    thresholded_image = set_bone_window_threshold(windowed_unit8)
     contours = find_contours(thresholded_image)
 
     if not contours:
@@ -417,6 +413,8 @@ def process_image(image, raw_image):
     right_point = right_most_contour(contours, top_point)
     left_point = left_most_contour(contours, top_point)
 
+    ratio = calculate_line_ratio(left_point, top_point, right_point)
+
     overlay_image = cv2.cvtColor(gray_image, cv2.COLOR_GRAY2BGR)
     cv2.line(overlay_image, left_point, top_point, (255, 0, 0), 2)
     cv2.line(overlay_image, top_point, right_point, (255, 0, 0), 2)
@@ -424,8 +422,6 @@ def process_image(image, raw_image):
 
     for point in [left_point, top_point, right_point]:
         cv2.circle(overlay_image, point, 5, (0, 255, 0), -1)
-
-    ratio = calculate_line_ratio(left_point, top_point, right_point)
 
     status_text = f"Ratio: {ratio:.2f}"
     if ratio_is_fine(ratio):
@@ -478,13 +474,11 @@ def find_series_with_most_slices(series_paths):
         if num_slices > max_slices:
             max_slices = num_slices
             best_series = image_array
-            best_series_file_names = (
-                file_names  # Store the file paths of the current best series
-            )
+            best_series_file_names = file_names
     return (
         best_series,
         best_series_file_names,
-    )  # Return both the image array and file paths
+    )
 
 
 def convert_to_uint8(image_array):
@@ -503,7 +497,7 @@ def process_dicom_images(folder_path):
     if best_raw_series is None:
         logging.warning("No DICOM series found.")
         return [], []
-    
+
     uint8_series = convert_to_uint8(best_raw_series)
 
     ratios = []
@@ -546,7 +540,6 @@ def process_dicom_images(folder_path):
     else:
         logging.warning("No consecutive green sequences found.")
         return [], []
-        
 
 
 def get_pixel_spacing(file_paths):
