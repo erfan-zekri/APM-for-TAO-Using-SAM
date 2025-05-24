@@ -1,11 +1,34 @@
 import logging
+from logging.handlers import TimedRotatingFileHandler
+import time
+
+class DailyNamedFileHandler(TimedRotatingFileHandler):
+    def __init__(self, base_filename_prefix, when='midnight', interval=1, backupCount=7):
+        # Construct the filename with today's date
+        date_str = time.strftime("%Y-%m-%d")
+        filename = f"{base_filename_prefix}_{date_str}.log"
+        self.base_filename_prefix = base_filename_prefix
+        super().__init__(filename, when=when, interval=interval, backupCount=backupCount)
+        self.suffix = "%Y-%m-%d"
+
+    def doRollover(self):
+        """
+        Rotate to a new dated file.
+        """
+        self.stream.close()
+        currentTime = int(time.time())
+        new_log_filename = f"{self.base_filename_prefix}_{time.strftime(self.suffix, time.localtime(currentTime))}.log"
+
+        self.baseFilename = self.rotation_filename(new_log_filename)
+        self.stream = self._open()
+        self.rolloverAt = self.computeRollover(currentTime)
 
 # Set up the root logger
 logging.basicConfig(level=logging.INFO)  # Set the logging level for the root logger
 
-# Create a file handler
-file_handler = logging.FileHandler('app.log', mode='w')  # Append mode
-file_handler.setLevel(logging.DEBUG)  # Set level for file handler
+# Create file handler that writes to app_YYYY-MM-DD.log directly
+file_handler = DailyNamedFileHandler('app', when='midnight', interval=1, backupCount=7)
+file_handler.setLevel(logging.DEBUG)
 
 # Create a console handler
 console_handler = logging.StreamHandler()
@@ -17,5 +40,6 @@ file_handler.setFormatter(formatter)
 console_handler.setFormatter(formatter)
 
 # Add the handlers to the logger
-logging.getLogger().addHandler(file_handler)
-logging.getLogger().addHandler(console_handler)
+logger = logging.getLogger()
+logger.addHandler(file_handler)
+logger.addHandler(console_handler)

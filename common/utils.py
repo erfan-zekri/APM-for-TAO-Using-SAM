@@ -321,8 +321,8 @@ def check_circles(eye_region, circles):
         masks, confidences = sam_segment_manual_point(
             eye_region, input_point, input_label
         )
-        for mask in masks:
-            mask = largest_connected_component_mask(mask)
+        for i, mask in enumerate(masks):
+            masks[i] = largest_connected_component_mask(mask)
 
         eyes.append(
             Eye(
