@@ -86,8 +86,8 @@ def main(root_path):
             except Exception as e:
                 logging.error(f"This error happened: {e}")
 
-        if bool(int(os.getenv("SAVE_RESULTS"))):
-            df.to_csv(f"{RESULTS_PATH}/{group_type}.csv", index=False)
+            if bool(int(os.getenv("SAVE_RESULTS"))):
+                df.to_csv(f"{RESULTS_PATH}/{group_type}.csv", index=False)
 
     for handler in logging.getLogger().handlers:
         handler.flush()
