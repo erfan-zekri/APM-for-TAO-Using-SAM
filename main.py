@@ -1,5 +1,6 @@
 import logging
 import os
+import gc
 
 import pandas as pd
 
@@ -32,6 +33,7 @@ def main(root_path):
         )
         group_path = os.path.join(root_path, group_type)
         for idx, case in enumerate(os.listdir(group_path)):
+            gc.collect()
             # if case not in [
             #     "KHODASHENASMANOOCHEHR",
             #     "REZAEIHAMIDEH",
