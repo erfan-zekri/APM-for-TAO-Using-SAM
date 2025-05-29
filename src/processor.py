@@ -177,9 +177,8 @@ def process_case(path, show=False):
     if os_name == "Windows":
         green_image_paths = [os.path.normpath(path) for path in green_image_paths]
         sorted_df["Path"] = [os.path.normpath(path) for path in sorted_df["Path"]]
-        serie_df = sorted_df[sorted_df["Path"].isin(green_image_paths)]
-    elif os_name == "Linux":
-        serie_df = sorted_df[sorted_df["Path"].isin(green_image_paths)]
+    
+    serie_df = sorted_df[sorted_df["Path"].isin(green_image_paths)]
 
     slides_count = serie_df.shape[0]
     pixel_spacing = get_pixel_spacing(green_image_paths)
