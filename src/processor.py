@@ -20,8 +20,8 @@ from src.common.utils import (
     get_pixel_spacing,
     eye_with_most_area,
 )
-from common.functions import point_line_distance_show
-from common.eye import Eye, EyeSide
+from src.common.functions import point_line_distance_show
+from src.common.eye import Eye, EyeSide
 
 
 def pre_process(
