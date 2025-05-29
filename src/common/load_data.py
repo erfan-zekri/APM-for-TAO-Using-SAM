@@ -7,10 +7,7 @@ import numpy as np
 import tqdm
 
 
-def get_all_image_paths(root_path=None):
-    if not root_path:
-        root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\archive"
-
+def get_all_image_paths(root_path):
     all_paths = glob(f"{root_path}/**/*.dcm", recursive=True)
 
     logging.info(f"All Images: {len(all_paths)}, Sample Path: {all_paths[0]}")
