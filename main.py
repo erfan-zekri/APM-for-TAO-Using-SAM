@@ -11,8 +11,7 @@ DISEASED_THRESHOLD = 5
 RESULTS_PATH = "results"
 
 
-def main():
-    root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\merged"
+def main(root_path):
     group_types = [
         d for d in os.listdir(root_path) if os.path.isdir(os.path.join(root_path, d))
     ]
@@ -93,4 +92,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(root_path=r"E:\Work\MedicalScience\Projects\ophthalmology\Data\merged")
