@@ -9,8 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import cv2
 
-from common.all_enums import EyeSide
-from common.functions import check_is_circle
+from src.common.functions import check_is_circle
 
 
 class FarLowPointSide(Enum):
@@ -18,6 +17,9 @@ class FarLowPointSide(Enum):
     ON_THE_LINE = 0
     BELOW = 1
 
+class EyeSide(Enum):
+    LEFT = 1
+    RIGHT = 2
 
 class Eye:
     def __init__(self, circle, masks, confidences, eye_side: EyeSide) -> None:

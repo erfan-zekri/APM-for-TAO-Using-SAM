@@ -7,10 +7,8 @@ import pydicom
 from pydicom import FileDataset
 import SimpleITK as sitk
 
-from common.segmentation import mask_generator
-from common.all_enums import EyeSide
-from common.eye import Eye
-from common.segmentation import sam_segment_manual_point
+from src.common.eye import Eye, EyeSide
+from src.common.segmentation import sam_segment_manual_point
 
 
 def get_img_arr(path):

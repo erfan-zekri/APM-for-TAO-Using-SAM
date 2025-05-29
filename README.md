@@ -34,3 +34,24 @@ In this structure:
 - Inside `Data`, there are two subdirectories: `Healthy` and `Diseased`.
 - Each of these subdirectories contains directories named after patients (e.g., `Patient1`, `Patient2`, etc.).
 - Inside each patient directory, there are `.dcm` files related to that patient.
+
+# Cloning Private GitHub Repository in Kaggle
+
+## Generate a Personal Access Token
+
+1. Go to your GitHub account settings.
+2. Navigate to **Developer settings** > **Personal access tokens**.
+3. Click on **Generate new token**.
+4. Select the scopes you need (for cloning, you typically need `repo`).
+5. Generate the token and copy it. Keep it secure as it will not be shown again.
+
+## Open a Kaggle Notebook
+
+### Use Kaggle Secrets
+
+Kaggle provides a way to store secrets securely:
+
+#### Add a Secret
+
+1. Go to the **Settings** tab of your Kaggle notebook.
+2. Under **Secrets**, add a new secret with a name (e.g., `GITHUB_TOKEN`) and paste your token as the value.

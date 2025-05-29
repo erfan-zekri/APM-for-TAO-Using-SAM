@@ -1,3 +1,5 @@
+import os
+
 import cv2
 import numpy as np
 from matplotlib import pyplot as plt
@@ -5,9 +7,13 @@ from segment_anything import sam_model_registry, SamAutomaticMaskGenerator, SamP
 
 
 def load_model():
-    sam_checkpoint = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\PretrainedModels\sam_vit_h_4b8939.pth"
-    model_type = "vit_h"
+    sam_checkpoint = os.getenv("MODEL_PATH")
+    if not sam_checkpoint:
+        raise ValueError(
+            "SAM model checkpoint path is not set in environment variable 'MODEL_PATH'."
+        )
 
+    model_type = "vit_h"
     device = "cuda"
 
     sam = sam_model_registry[model_type](checkpoint=sam_checkpoint)
@@ -84,7 +90,7 @@ def show_points(coords, labels, ax, marker_size=375):
     )
 
 
-def sam_segment_manual_point(img, points: np.array, labels: np.array, ax = None):
+def sam_segment_manual_point(img, points: np.array, labels: np.array, ax=None):
     img = cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
     predictor.set_image(img)
     masks, scores, logits = predictor.predict(
@@ -98,8 +104,8 @@ def sam_segment_manual_point(img, points: np.array, labels: np.array, ax = None)
             ax.imshow(img)
             show_mask(mask, ax)
             show_points(points, labels, ax)
-            ax.set_title(f"SAM (Manual-Point)-> Mask {i+1}, Score: {score:.3f}")
-        
+            ax.set_title(f"SAM (Manual-Point)-> Mask {i + 1}, Score: {score:.3f}")
+
     return masks, scores
 
 
