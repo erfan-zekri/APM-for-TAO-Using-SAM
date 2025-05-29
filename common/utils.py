@@ -553,3 +553,14 @@ def get_pixel_spacing(file_paths):
 
     # Get pixel spacing (row spacing, column spacing) in mm
     return ds.PixelSpacing
+
+
+def eye_with_most_area(eyes: list[Eye], side: EyeSide):
+    max_area = 0
+    max_area_eye = None
+    for eye in eyes:
+        if eye.eye_side == side and eye.is_circle:
+            if max_area < eye.mask_area:
+                max_area = eye.mask_area
+                max_area_eye = eye
+    return max_area_eye
