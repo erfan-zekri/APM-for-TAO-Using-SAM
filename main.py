@@ -44,6 +44,7 @@ def main():
                 best_left_eye, best_right_eye = process_case(case_path, show=False)
                 if not bool(int(os.getenv("SAVE_RESULTS"))):
                     continue
+
                 # Save results
                 if best_left_eye:
                     left_eye_result_path = os.path.join(
