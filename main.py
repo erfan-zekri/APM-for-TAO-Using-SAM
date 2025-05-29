@@ -31,11 +31,11 @@ def main():
     )
     idx = 0
     for idx, case in enumerate(os.listdir(root_path)):
-        if case not in [
-            "KHODASHENASMANOOCHEHR",
-            "REZAEIHAMIDEH",
-        ]:
-            continue
+        # if case not in [
+        #     "KHODASHENASMANOOCHEHR",
+        #     "REZAEIHAMIDEH",
+        # ]:
+        #     continue
 
         case_path = os.path.join(root_path, case)
         try:
