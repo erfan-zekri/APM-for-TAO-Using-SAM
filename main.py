@@ -10,7 +10,6 @@ from common.load_data import get_all_image_paths, load_all_images
 from common.utils import process_dicom_images
 from processor import process
 from common.all_enums import EyeSide
-from common.eye import Eye
 from common.utils import get_pixel_spacing, eye_with_most_area
 from logs import loggging_format
 
