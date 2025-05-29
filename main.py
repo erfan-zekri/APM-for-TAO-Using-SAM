@@ -12,70 +12,80 @@ RESULTS_PATH = "results"
 
 
 def main():
-    group_type = "Diseased"
-    root_path = (
-        rf"E:\Work\MedicalScience\Projects\ophthalmology\Data\merged\{group_type}"
-    )
-    df = pd.DataFrame(
-        columns=[
-            "Case",
-            "Left Eye mm Distance",
-            "Right Eye mm Distance",
-            "Left Eye Pixel Distance",
-            "Right Eye Pixel Distance",
-            "Left Eye Result Path",
-            "Right Eye Result Path",
-            "Left Eye Ophthalmopathy",
-            "Right Eye Ophthalmopathy",
-        ]
-    )
-    idx = 0
-    for idx, case in enumerate(os.listdir(root_path)):
-        # if case not in [
-        #     "KHODASHENASMANOOCHEHR",
-        #     "REZAEIHAMIDEH",
-        # ]:
-        #     continue
+    root_path = r"E:\Work\MedicalScience\Projects\ophthalmology\Data\merged"
+    group_types = [
+        d for d in os.listdir(root_path) if os.path.isdir(os.path.join(root_path, d))
+    ]
 
-        case_path = os.path.join(root_path, case)
-        try:
-            best_left_eye, best_right_eye = process_case(case_path, show=False)
-            if not bool(int(os.getenv("SAVE_RESULTS"))):
-                continue
-            # Save results
-            if best_left_eye:
-                left_eye_result_path = os.path.join(
-                    RESULTS_PATH, group_type, case, "Left.png"
-                )
-                best_left_eye.save_image(left_eye_result_path)
-
-            if best_right_eye:
-                right_eye_result_path = os.path.join(
-                    RESULTS_PATH, group_type, case, "Right.png"
-                )
-                best_right_eye.save_image(right_eye_result_path)
-
-            df.loc[idx] = [
-                case,
-                best_left_eye.mm_distance if best_left_eye else "",
-                best_right_eye.mm_distance if best_right_eye else "",
-                best_left_eye.pixel_distance if best_left_eye else "",
-                best_right_eye.pixel_distance if best_right_eye else "",
-                left_eye_result_path if best_left_eye else "",
-                right_eye_result_path if best_right_eye else "",
-                ("True" if best_left_eye.mm_distance < DISEASED_THRESHOLD else "False")
-                if best_left_eye
-                else "",
-                ("True" if best_right_eye.mm_distance < DISEASED_THRESHOLD else "False")
-                if best_right_eye
-                else "",
+    for group_type in group_types:
+        df = pd.DataFrame(
+            columns=[
+                "Case",
+                "Left Eye mm Distance",
+                "Right Eye mm Distance",
+                "Left Eye Pixel Distance",
+                "Right Eye Pixel Distance",
+                "Left Eye Result Path",
+                "Right Eye Result Path",
+                "Left Eye Ophthalmopathy",
+                "Right Eye Ophthalmopathy",
             ]
-            idx += 1
-        except Exception as e:
-            logging.error(f"This error happened: {e}")
+        )
+        group_path = os.path.join(root_path, group_type)
+        for idx, case in enumerate(os.listdir(group_path)):
+            # if case not in [
+            #     "KHODASHENASMANOOCHEHR",
+            #     "REZAEIHAMIDEH",
+            # ]:
+            #     continue
 
-    if bool(int(os.getenv("SAVE_RESULTS"))):
-        df.to_csv(f"{RESULTS_PATH}/{group_type}.csv", index=False)
+            case_path = os.path.join(group_path, case)
+            try:
+                best_left_eye, best_right_eye = process_case(case_path, show=False)
+                if not bool(int(os.getenv("SAVE_RESULTS"))):
+                    continue
+                # Save results
+                if best_left_eye:
+                    left_eye_result_path = os.path.join(
+                        RESULTS_PATH, group_type, case, "Left.png"
+                    )
+                    best_left_eye.save_image(left_eye_result_path)
+
+                if best_right_eye:
+                    right_eye_result_path = os.path.join(
+                        RESULTS_PATH, group_type, case, "Right.png"
+                    )
+                    best_right_eye.save_image(right_eye_result_path)
+
+                df.loc[idx] = [
+                    case,
+                    best_left_eye.mm_distance if best_left_eye else "",
+                    best_right_eye.mm_distance if best_right_eye else "",
+                    best_left_eye.pixel_distance if best_left_eye else "",
+                    best_right_eye.pixel_distance if best_right_eye else "",
+                    left_eye_result_path if best_left_eye else "",
+                    right_eye_result_path if best_right_eye else "",
+                    (
+                        "True"
+                        if best_left_eye.mm_distance < DISEASED_THRESHOLD
+                        else "False"
+                    )
+                    if best_left_eye
+                    else "",
+                    (
+                        "True"
+                        if best_right_eye.mm_distance < DISEASED_THRESHOLD
+                        else "False"
+                    )
+                    if best_right_eye
+                    else "",
+                ]
+                idx += 1
+            except Exception as e:
+                logging.error(f"This error happened: {e}")
+
+        if bool(int(os.getenv("SAVE_RESULTS"))):
+            df.to_csv(f"{RESULTS_PATH}/{group_type}.csv", index=False)
 
     for handler in logging.getLogger().handlers:
         handler.flush()
