@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import cv2
 
-from common.functions import check_is_circle
+from src.common.functions import check_is_circle
 
 
 class FarLowPointSide(Enum):
