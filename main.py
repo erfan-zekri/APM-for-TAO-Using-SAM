@@ -11,7 +11,7 @@ from common.utils import process_dicom_images
 from processor import process
 from common.all_enums import EyeSide
 from common.eye import Eye
-from common.utils import get_pixel_spacing
+from common.utils import get_pixel_spacing, eye_with_most_area
 from logs import loggging_format
 
 os_name = platform.system()
@@ -19,17 +19,6 @@ os_name = platform.system()
 
 DISEASED_THRESHOLD = 5
 RESULTS_PATH = "results"
-
-
-def eye_with_most_area(eyes: list[Eye], side: EyeSide):
-    max_area = 0
-    max_area_eye = None
-    for eye in eyes:
-        if eye.eye_side == side and eye.is_circle:
-            if max_area < eye.mask_area:
-                max_area = eye.mask_area
-                max_area_eye = eye
-    return max_area_eye
 
 
 def process_case(path, show=False):
@@ -69,8 +58,10 @@ def process_case(path, show=False):
 
 
 def main():
-    group_type = "CTOrbitHealthy"
-    root_path = rf"E:\Work\MedicalScience\Projects\ophthalmology\Data\all\{group_type}"
+    group_type = "Diseased"
+    root_path = (
+        rf"E:\Work\MedicalScience\Projects\ophthalmology\Data\merged\{group_type}"
+    )
     df = pd.DataFrame(
         columns=[
             "Case",
@@ -86,8 +77,11 @@ def main():
     )
     idx = 0
     for idx, case in enumerate(os.listdir(root_path)):
-        # if case != "ABDIAMIRHOSEIN":
-        #     continue
+        if case not in [
+            "KHODASHENASMANOOCHEHR",
+            "REZAEIHAMIDEH",
+        ]:
+            continue
 
         case_path = os.path.join(root_path, case)
         try:
