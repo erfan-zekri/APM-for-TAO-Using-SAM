@@ -6,6 +6,7 @@ import numpy as np
 import pydicom
 from pydicom import FileDataset
 import SimpleITK as sitk
+from matplotlib import pyplot as plt
 
 from src.common.eye import Eye, EyeSide
 from src.common.segmentation import sam_segment_manual_point
@@ -81,6 +82,49 @@ def right_most_contour(contours, tp_pt):
     return tuple(rt_pt)
 
 
+def find_zygomatic_tips(contours, image=None, tolerance=25, visualize=True):
+    # Step 1: Find the top of the head
+    top_point = top_most_contour(contours)
+
+    # Step 2: Get rough zygomatic estimates using your original logic
+    rough_left = left_most_contour(contours, top_point)
+    rough_right = right_most_contour(contours, top_point)
+
+    # Step 3: Get all points
+    all_points = np.concatenate([c.squeeze(1) for c in contours], axis=0)
+
+    # Step 4: Filter by ±tolerance window around the rough x values
+    left_candidates = all_points[np.abs(all_points[:, 0] - rough_left[0]) <= tolerance]
+    right_candidates = all_points[
+        np.abs(all_points[:, 0] - rough_right[0]) <= tolerance
+    ]
+
+    # If empty fallback (unlikely)
+    if len(left_candidates) == 0:
+        left_candidates = np.array([rough_left])
+    if len(right_candidates) == 0:
+        right_candidates = np.array([rough_right])
+
+    # Step 5: From those, pick the lowest point (max y)
+    refined_left = left_candidates[np.argmin(left_candidates[:, 1])]
+    refined_right = right_candidates[np.argmin(right_candidates[:, 1])]
+
+    # Optional visualization
+    if image is not None and visualize:
+        for pt in left_candidates:
+            cv2.circle(image, tuple(pt.astype(int)), 2, (0, 255, 255), -1)
+        for pt in right_candidates:
+            cv2.circle(image, tuple(pt.astype(int)), 2, (0, 255, 255), -1)
+        cv2.circle(image, tuple(refined_left.astype(int)), 5, (0, 0, 250), -1)
+        cv2.circle(image, tuple(refined_right.astype(int)), 5, (0, 0, 250), -1)
+        plt.imshow(image)
+        plt.axis("off")
+        plt.title("Refined Zygomatic Tips")
+        plt.show()
+
+    return tuple(refined_left.astype(int)), tuple(refined_right.astype(int))
+
+
 def mark_bones(bone_thresh, src, color, verbose=False, bone=None):
     eval_dict = {}
 
@@ -99,8 +143,9 @@ def mark_bones(bone_thresh, src, color, verbose=False, bone=None):
 
     # Assume the topmost, leftmost, and rightmost pieces have unique positions
     top_point = top_most_contour(contours) if bone is None else bone
-    left_point = left_most_contour(contours, top_point)
-    right_point = right_most_contour(contours, top_point)
+    left_point, right_point = find_zygomatic_tips(
+        contours, image=src_rgb, tolerance=25, visualize=False
+    )
 
     eval_dict["points"] = (top_point, left_point, right_point)
 
