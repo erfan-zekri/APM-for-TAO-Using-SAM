@@ -5,7 +5,9 @@ import gc
 import pandas as pd
 
 from src.processor import process_case
-from logs import loggging_format
+from logs.loggging_format import set_logging_format
+
+set_logging_format()
 
 
 DISEASED_THRESHOLD = 5
