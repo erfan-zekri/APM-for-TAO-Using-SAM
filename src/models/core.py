@@ -7,12 +7,12 @@ import SimpleITK as sitk
 class Core:
     def __init__(self):
         correction_source_path = os.getenv("CORRECTION_SOURCE_PATH")
-        
+
         if not correction_source_path:
             logging.error("Variable CORRECTION_SOURCE_PATH not set!")
             raise Exception("Variable CORRECTION_SOURCE_PATH not set!")
 
-        self.correction_source = self._get_largest_dicom_series(correction_source_path)
+        self.correction_source, _ = self._get_largest_dicom_series(correction_source_path)
 
     def _get_largest_dicom_series(self, directory):
         reader = sitk.ImageSeriesReader()
@@ -27,10 +27,12 @@ class Core:
         )
         file_names = reader.GetGDCMSeriesFileNames(directory, largest_series)
         reader.SetFileNames(file_names)
-        return reader.Execute()
+        return reader.Execute(), file_names
 
     def correct_rotation(self, patient_img_path: str):
-        moving_image = self._get_largest_dicom_series(patient_img_path)
+        moving_image, best_series_file_names = self._get_largest_dicom_series(
+            patient_img_path
+        )
 
         # Threshold to only include values above 150 (for bones/landmarks) up to 3000 (max bone intensity)
         threshold_value = 150
@@ -107,4 +109,11 @@ class Core:
         resampler.SetTransform(rotation_only)
         resampled_image = resampler.Execute(moving_image)
 
-        return resampled_image
+        resampled_image_array = sitk.GetArrayFromImage(resampled_image)
+        return resampled_image_array, best_series_file_names
+
+
+core = Core()
+
+def get_core():
+    return core
