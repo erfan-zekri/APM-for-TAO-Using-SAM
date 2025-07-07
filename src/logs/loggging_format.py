@@ -23,23 +23,25 @@ class DailyNamedFileHandler(TimedRotatingFileHandler):
         self.stream = self._open()
         self.rolloverAt = self.computeRollover(currentTime)
 
-# Set up the root logger
-logging.basicConfig(level=logging.INFO)  # Set the logging level for the root logger
 
-# Create file handler that writes to app_YYYY-MM-DD.log directly
-file_handler = DailyNamedFileHandler('app', when='midnight', interval=1, backupCount=7)
-file_handler.setLevel(logging.DEBUG)
+def set_logging_format():
+    # Set up the root logger
+    logging.basicConfig(level=logging.INFO)  # Set the logging level for the root logger
 
-# Create a console handler
-console_handler = logging.StreamHandler()
-console_handler.setLevel(logging.DEBUG)  # Set level for console handler
+    # Create file handler that writes to app_YYYY-MM-DD.log directly
+    file_handler = DailyNamedFileHandler('app', when='midnight', interval=1, backupCount=7)
+    file_handler.setLevel(logging.DEBUG)
 
-# Create a formatter and set it for both handlers
-formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
-file_handler.setFormatter(formatter)
-console_handler.setFormatter(formatter)
+    # Create a console handler
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(logging.DEBUG)  # Set level for console handler
 
-# Add the handlers to the logger
-logger = logging.getLogger()
-logger.addHandler(file_handler)
-logger.addHandler(console_handler)
+    # Create a formatter and set it for both handlers
+    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+    file_handler.setFormatter(formatter)
+    console_handler.setFormatter(formatter)
+
+    # Add the handlers to the logger
+    logger = logging.getLogger()
+    logger.addHandler(file_handler)
+    logger.addHandler(console_handler)
