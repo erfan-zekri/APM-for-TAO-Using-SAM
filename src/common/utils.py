@@ -8,8 +8,8 @@ from pydicom import FileDataset
 import SimpleITK as sitk
 from matplotlib import pyplot as plt
 
-from src.common.eye import Eye, EyeSide
-from src.common.segmentation import sam_segment_manual_point
+from common.eye import Eye, EyeSide
+from common.segmentation import sam_segment_manual_point
 
 
 def get_img_arr(path):

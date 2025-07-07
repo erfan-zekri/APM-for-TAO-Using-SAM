@@ -4,7 +4,7 @@ import gc
 
 import pandas as pd
 
-from src.processor import process_case
+from processor import process_case
 from logs.loggging_format import set_logging_format
 
 set_logging_format()

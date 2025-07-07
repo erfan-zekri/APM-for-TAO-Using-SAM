@@ -29,7 +29,7 @@ class Core:
         reader.SetFileNames(file_names)
         return reader.Execute()
 
-    def correct_rotation(self, patient_img_path):
+    def correct_rotation(self, patient_img_path: str):
         moving_image = self._get_largest_dicom_series(patient_img_path)
 
         # Threshold to only include values above 150 (for bones/landmarks) up to 3000 (max bone intensity)
