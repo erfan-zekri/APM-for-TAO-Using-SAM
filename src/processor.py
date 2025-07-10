@@ -5,8 +5,8 @@ import os
 from matplotlib import pyplot as plt
 from tqdm import tqdm
 
-from src.common.load_data import get_all_image_paths, load_all_images
-from src.common.utils import (
+from common.load_data import get_all_image_paths, load_all_images
+from common.utils import (
     get_img_arr,
     apply_window_level,
     regular_threshold,
@@ -20,8 +20,8 @@ from src.common.utils import (
     get_pixel_spacing,
     eye_with_most_area,
 )
-from src.common.functions import point_line_distance_show
-from src.common.eye import Eye, EyeSide
+from common.functions import point_line_distance_show
+from common.eye import Eye, EyeSide
 
 
 def pre_process(

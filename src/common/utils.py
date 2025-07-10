@@ -8,8 +8,9 @@ from pydicom import FileDataset
 import SimpleITK as sitk
 from matplotlib import pyplot as plt
 
-from src.common.eye import Eye, EyeSide
-from src.common.segmentation import sam_segment_manual_point
+from common.eye import Eye, EyeSide
+from common.segmentation import sam_segment_manual_point
+from models.core import get_core
 
 
 def get_img_arr(path):
@@ -534,8 +535,10 @@ def convert_to_uint8(image_array):
 
 
 def process_dicom_images(folder_path):
-    series_paths = get_dicom_series_paths(folder_path)
-    best_raw_series, best_series_file_names = find_series_with_most_slices(series_paths)
+    # series_paths = get_dicom_series_paths(folder_path)
+    best_raw_series, best_series_file_names = get_core().correct_rotation(
+        patient_img_path=folder_path
+    )
 
     if best_raw_series is None:
         logging.warning("No DICOM series found.")
