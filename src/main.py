@@ -12,6 +12,7 @@ set_logging_format()
 
 DISEASED_THRESHOLD = int(os.getenv("DISEASED_THRESHOLD", "5"))
 RESULTS_PATH = os.getenv("RESULTS_PATH", "results")
+SAVE_RESULTS = bool(int(os.getenv("SAVE_RESULTS", "0")))
 
 
 def main(root_path):
@@ -45,7 +46,7 @@ def main(root_path):
             case_path = os.path.join(group_path, case)
             try:
                 best_left_eye, best_right_eye = process_case(case_path, show=False)
-                if not bool(int(os.getenv("SAVE_RESULTS"))):
+                if not SAVE_RESULTS:
                     continue
 
                 # Save results
@@ -84,11 +85,11 @@ def main(root_path):
                     if best_right_eye
                     else "",
                 ]
-                idx += 1
             except Exception as e:
-                logging.error(f"This error happened: {e}")
+                logging.error(f"Error processing case {case} in group {group_type}: {e}")
 
-            if bool(int(os.getenv("SAVE_RESULTS"))):
+            if SAVE_RESULTS and not df.empty:
+                os.makedirs(RESULTS_PATH, exist_ok=True)
                 df.to_csv(f"{RESULTS_PATH}/{group_type}.csv", index=False)
 
     for handler in logging.getLogger().handlers:
