@@ -143,7 +143,7 @@ def visualize(
     plt.show()
 
 
-def process(
+def process_slice(
     serie_df,
     idx,
     window_width,
@@ -220,7 +220,7 @@ def process_case(path, show=False) -> tuple[Eye | None, Eye | None]:
     all_eyes = []
     for i in tqdm(range(slides_count)):
         try:
-            eyes, _ = process(serie_df, i, 400, 20, pixel_spacing, show)
+            eyes, _ = process_slice(serie_df, i, 400, 20, pixel_spacing, show)
             all_eyes.extend(eyes)
             if show:
                 plt.waitforbuttonpress()
