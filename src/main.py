@@ -10,8 +10,8 @@ from logs.loggging_format import set_logging_format
 set_logging_format()
 
 
-DISEASED_THRESHOLD = 5
-RESULTS_PATH = "results"
+DISEASED_THRESHOLD = int(os.getenv("DISEASED_THRESHOLD", "5"))
+RESULTS_PATH = os.getenv("RESULTS_PATH", "results")
 
 
 def main(root_path):
