@@ -145,14 +145,14 @@ def visualize(
 
 def process(
     serie_df,
-    slider_idx_images,
+    idx,
     window_width,
     window_level,
     pixel_spacing,
     show=False,
 ):
-    img_path = serie_df.iloc[slider_idx_images]["Path"]
-    img_view = serie_df.iloc[slider_idx_images]["View"]
+    img_path = serie_df.iloc[idx]["Path"]
+    img_view = serie_df.iloc[idx]["View"]
     img = get_img_arr(img_path)
 
     axs = None
