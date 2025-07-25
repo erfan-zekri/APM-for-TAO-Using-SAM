@@ -9,10 +9,11 @@ from logs.loggging_format import set_logging_format
 
 set_logging_format()
 
-
 DISEASED_THRESHOLD = int(os.getenv("DISEASED_THRESHOLD", "5"))
 RESULTS_PATH = os.getenv("RESULTS_PATH", "results")
 SAVE_RESULTS = bool(int(os.getenv("SAVE_RESULTS", "0")))
+CASE_FILTERS = os.getenv("CASE_FILTERS", "")
+CASE_FILTERS = [case.strip() for case in CASE_FILTERS.split(",") if case.strip()]
 
 
 def main(root_path):
@@ -37,11 +38,8 @@ def main(root_path):
         group_path = os.path.join(root_path, group_type)
         for idx, case in enumerate(os.listdir(group_path)):
             gc.collect()
-            # if case not in [
-            #     "KHODASHENASMANOOCHEHR",
-            #     "REZAEIHAMIDEH",
-            # ]:
-            #     continue
+            if CASE_FILTERS and case not in CASE_FILTERS:
+                continue
 
             case_path = os.path.join(group_path, case)
             try:
@@ -86,7 +84,9 @@ def main(root_path):
                     else "",
                 ]
             except Exception as e:
-                logging.error(f"Error processing case {case} in group {group_type}: {e}")
+                logging.error(
+                    f"Error processing case {case} in group {group_type}: {e}"
+                )
 
             if SAVE_RESULTS and not df.empty:
                 os.makedirs(RESULTS_PATH, exist_ok=True)
