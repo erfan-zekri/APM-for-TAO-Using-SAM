@@ -184,11 +184,14 @@ def process_case(path, show=False):
     pixel_spacing = get_pixel_spacing(green_image_paths)
     all_eyes = []
     for i in tqdm(range(slides_count)):
-        eyes, _ = process(serie_df, i, 400, 20, pixel_spacing, show)
-        all_eyes.extend(eyes)
-        if show:
-            plt.waitforbuttonpress()
-            plt.close()
+        try:
+            eyes, _ = process(serie_df, i, 400, 20, pixel_spacing, show)
+            all_eyes.extend(eyes)
+            if show:
+                plt.waitforbuttonpress()
+                plt.close()
+        except Exception as e:
+            logging.error(f"Failed to process slide {i}: {e}")
 
     best_left_eye = eye_with_most_area(all_eyes, EyeSide.LEFT)
     best_right_eye = eye_with_most_area(all_eyes, EyeSide.RIGHT)
