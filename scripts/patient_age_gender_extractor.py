@@ -12,7 +12,7 @@ group_types = [
 
 df = pd.DataFrame(columns=["Case", "Age", "Sex"])
 
-idx = 0
+index = 0
 
 for group_type in group_types:
     group_path = os.path.join(root_path, group_type)
@@ -40,10 +40,10 @@ for group_type in group_types:
             else:
                 age_in_years = None  # Unknown format
 
-            df.loc[idx] = [case, age_in_years, ds.PatientSex]
+            df.loc[index] = [case, age_in_years, ds.PatientSex]
         else:
             print(case, "No PatientAge field in DICOM.")
-            df.loc[idx] = [case, "", ds.PatientSex]
+            df.loc[index] = [case, "", ds.PatientSex]
+        index += 1
 
 df.to_csv("age_sex.csv", index=False)
-
