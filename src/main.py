@@ -97,4 +97,4 @@ def main(root_path):
 
 
 if __name__ == "__main__":
-    main(root_path=r"E:\Work\MedicalScience\Projects\ophthalmology\Data\merged")
+    main(root_path=os.getenv("ROOT_PATH"))
