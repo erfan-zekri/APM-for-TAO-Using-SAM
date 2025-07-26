@@ -51,7 +51,7 @@ class Core:
         print(f"Moving Image Size: {moving_image.GetSize()}")
 
         # Convert images to float32 type (required for registration)
-        self.correction_source = sitk.Cast(self.correction_source, sitk.sitkFloat32)
+        fixed_image = sitk.Cast(self.correction_source, sitk.sitkFloat32)
         moving_image = sitk.Cast(moving_image, sitk.sitkFloat32)
 
         fixed_image_thresholded = sitk.Cast(fixed_image_thresholded, sitk.sitkFloat32)
