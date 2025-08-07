@@ -1,12 +1,9 @@
-from matplotlib import pyplot as plt
-
 from common.utils import (
     get_img_arr,
     apply_window_level,
     regular_threshold,
     canny_threshold,
     mark_bones,
-    good_slice,
     filter_eye_region,
     detect_circles,
     check_circles,
@@ -101,88 +98,3 @@ def analyze_and_annotate_eyes(
             )
 
     return eyes
-
-
-def visualize(
-    axs,
-    serie_df,
-    img_view,
-    img,
-    regular_thresh,
-    canny_thresh,
-    img_draw,
-    eye_region,
-    circle_img,
-    ok,
-    area_ratio,
-):
-    axs[0, 0].imshow(img, cmap="gray")
-    axs[0, 0].set_title(f"{img_view} | {serie_df['Group'].iloc[0]}")
-    axs[0, 1].imshow(regular_thresh, cmap="gray")
-    axs[0, 1].set_title("Regular Threshold")
-    axs[1, 0].imshow(canny_thresh, cmap="gray")
-    axs[1, 0].set_title("Canny Threshold")
-    axs[1, 1].imshow(img_draw, cmap="gray")
-    axs[1, 1].set_title(
-        f"{'Good Slice' if ok else 'Bad Slice'} | Area Ratio: {area_ratio: 0.2f}",
-        fontsize=9,
-    )
-    axs[2, 0].imshow(eye_region, cmap="gray")
-    axs[2, 0].set_title("Eye Region")
-    axs[2, 1].imshow(circle_img, cmap="gray")
-    axs[2, 1].set_title("Circle Detection")
-    plt.show()
-
-
-def process_slice(
-    serie_df,
-    idx,
-    window_width,
-    window_level,
-    pixel_spacing,
-    show=False,
-):
-    img_path = serie_df.iloc[idx]["Path"]
-    img_view = serie_df.iloc[idx]["View"]
-    img = get_img_arr(img_path)
-
-    axs = None
-    if show:
-        fig, axs = plt.subplots(4, 2, figsize=(20, 90))
-
-    img_draw, img, regular_thresh, canny_thresh, eval_dict_regular, eval_dict_canny = (
-        apply_thresholds_and_mark_bones(img, window_width, window_level)
-    )
-
-    ok, area_ratio = good_slice(eval_dict_regular, eval_dict_canny)
-
-    eye_region, circle_img, eyes = analyze_eye_region(
-        eval_dict_regular, eval_dict_canny, img
-    )
-
-    eyes = analyze_and_annotate_eyes(
-        img_draw, eyes, eval_dict_regular, pixel_spacing, show=show, axs=axs
-    )
-
-    if show:
-        visualize(
-            axs,
-            serie_df,
-            img_view,
-            img,
-            regular_thresh,
-            canny_thresh,
-            img_draw,
-            eye_region,
-            circle_img,
-            ok,
-            area_ratio,
-        )
-
-    return (
-        eyes,
-        eval_dict_regular,
-    )
-
-
-
