@@ -4,7 +4,7 @@ import gc
 
 import pandas as pd
 
-from processor import process_case
+from models.case import Case
 from logs.loggging_format import set_logging_format
 
 set_logging_format()
@@ -36,32 +36,33 @@ def main(root_path):
             ]
         )
         group_path = os.path.join(root_path, group_type)
-        for idx, case in enumerate(os.listdir(group_path)):
+        for idx, case_name in enumerate(os.listdir(group_path)):
             gc.collect()
-            if CASE_FILTERS and case not in CASE_FILTERS:
+            if CASE_FILTERS and case_name not in CASE_FILTERS:
                 continue
 
-            case_path = os.path.join(group_path, case)
+            case_path = os.path.join(group_path, case_name)
+            case = Case(case_path)
             try:
-                best_left_eye, best_right_eye = process_case(case_path, show=False)
+                best_left_eye, best_right_eye = case.process(show=False)
                 if not SAVE_RESULTS:
                     continue
 
                 # Save results
                 if best_left_eye:
                     left_eye_result_path = os.path.join(
-                        RESULTS_PATH, group_type, case, "Left.png"
+                        RESULTS_PATH, group_type, case_name, "Left.png"
                     )
                     best_left_eye.save_image(left_eye_result_path)
 
                 if best_right_eye:
                     right_eye_result_path = os.path.join(
-                        RESULTS_PATH, group_type, case, "Right.png"
+                        RESULTS_PATH, group_type, case_name, "Right.png"
                     )
                     best_right_eye.save_image(right_eye_result_path)
 
                 df.loc[idx] = [
-                    case,
+                    case_name,
                     best_left_eye.mm_distance if best_left_eye else "",
                     best_right_eye.mm_distance if best_right_eye else "",
                     best_left_eye.pixel_distance if best_left_eye else "",
@@ -85,7 +86,7 @@ def main(root_path):
                 ]
             except Exception as e:
                 logging.error(
-                    f"Error processing case {case} in group {group_type}: {e}"
+                    f"Error processing case {case_name} in group {group_type}: {e}"
                 )
 
             if SAVE_RESULTS and not df.empty:
