@@ -125,8 +125,8 @@ class Slice:
 
         if circles is not None:
             circles = np.uint16(np.around(circles))
-            for c in circles[0, :]:
-                center_x, center_y, radius = c
+            for circle in circles[0, :]:
+                center_x, center_y, radius = circle
                 center = (center_x, center_y)
                 cv2.circle(src, center, 1, (0, 100, 100), 3)  # center
                 cv2.circle(src, center, radius, (255, 0, 255), 3)  # outline

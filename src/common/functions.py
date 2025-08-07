@@ -1,13 +1,6 @@
 from __future__ import annotations
 import cv2
 import numpy as np
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from models.eye import Eye
-
-
-
 
 
 def preprocess_mask(mask):
