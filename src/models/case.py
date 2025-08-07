@@ -77,6 +77,7 @@ class Case:
     def _load_all_images(self):
         all_paths = self._get_all_image_paths()
         self.pixel_spacing = self._get_pixel_spacing(all_paths)
+        self.group_name = Path(all_paths[0]).parts[-3]
 
         images_df = pd.DataFrame()
         for i, img_path in enumerate(tqdm(all_paths)):
@@ -86,7 +87,6 @@ class Case:
                 {
                     # Some patients have multiple study records
                     "Patient ID": f"{dc.PatientID}_{dc.StudyInstanceUID}",
-                    "Group": Path(img_path).parts[-3],
                     "Series Number": dc.SeriesNumber,
                     "View": self._get_orientation(dc),
                     "Instance Number": dc.InstanceNumber,
@@ -330,7 +330,6 @@ class Case:
 
         serie_df = sorted_df[sorted_df["Path"].isin(green_image_paths)]
 
-        self.group_name = serie_df["Group"].iloc[0]
         slides_count = serie_df.shape[0]
         all_eyes = []
         for i in tqdm(range(slides_count)):
