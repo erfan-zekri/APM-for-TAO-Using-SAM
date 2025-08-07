@@ -86,7 +86,7 @@ class Case:
                 {
                     # Some patients have multiple study records
                     "Patient ID": f"{dc.PatientID}_{dc.StudyInstanceUID}",
-                    "Group": Path(img_path).parts[4],
+                    "Group": Path(img_path).parts[-3],
                     "Series Number": dc.SeriesNumber,
                     "View": self._get_orientation(dc),
                     "Instance Number": dc.InstanceNumber,
