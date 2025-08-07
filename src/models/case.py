@@ -6,14 +6,16 @@ from tqdm import tqdm
 from matplotlib import pyplot as plt
 
 from models.eye import Eye, EyeSide
+from models.slice import Slice
 from common.load_data import get_all_image_paths, load_all_images
 from common.utils import process_dicom_images, get_pixel_spacing, eye_with_most_area
-from processor import process_slice
 
 
 class Case:
     def __init__(self, path) -> None:
         self.path = path
+
+        self.group_name = None
 
     def process(self, show=False) -> tuple[Eye | None, Eye | None] | None:
         all_paths = get_all_image_paths(self.path)
@@ -36,12 +38,15 @@ class Case:
 
         serie_df = sorted_df[sorted_df["Path"].isin(green_image_paths)]
 
+        self.group_name = serie_df["Group"].iloc[0]
         slides_count = serie_df.shape[0]
         pixel_spacing = get_pixel_spacing(green_image_paths)
         all_eyes = []
         for i in tqdm(range(slides_count)):
             try:
-                eyes, _ = process_slice(serie_df, i, 400, 20, pixel_spacing, show)
+                slice_info = serie_df.iloc[i]
+                slice = Slice(slice_info)
+                eyes, _ = slice.process(400, 20, pixel_spacing, show, self.group_name)
                 all_eyes.extend(eyes)
                 if show:
                     plt.waitforbuttonpress()
