@@ -146,6 +146,43 @@ class Case:
             return float("inf")
         return length1 / length2
 
+    def _top_most_contour(self, contours):
+        top_point = np.array([1000, 1000])
+        for cont in contours:
+            for pt in cont.squeeze(1):
+                if pt[1] < top_point[1]:
+                    top_point = pt
+        return tuple(top_point)
+
+    def _left_most_contour(self, contours, tp_pt):
+        img_size = 512
+        lt_pt = np.array([img_size, img_size])
+        min_dist = np.sqrt(img_size**2 + img_size**2)
+        for cont in contours:
+            for pt in cont.squeeze(1):
+                dist = np.sqrt((pt[0]) ** 2 + (pt[1]) ** 2)
+                dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
+                if dist < min_dist and dist_tp > 100:
+                    min_dist = dist
+                    lt_pt = pt
+        return tuple(lt_pt)
+
+    def _right_most_contour(self, contours, tp_pt):
+        img_size = 512
+        rt_pt = np.array([img_size, img_size])
+        min_dist = np.sqrt(img_size**2 + img_size**2)
+        for cont in contours:
+            for pt in cont.squeeze(1):
+                dist = np.sqrt((img_size - pt[0]) ** 2 + (pt[1]) ** 2)
+                dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
+                if dist < min_dist and dist_tp > 100:
+                    min_dist = dist
+                    rt_pt = pt
+        return tuple(rt_pt)
+
+    def _ratio_is_fine(self, ratio):
+        return ratio > 0.8 and ratio < 1.2
+
     def _process_image(self, image, raw_image):
         if len(image.shape) == 2:
             gray_image = image
@@ -161,9 +198,9 @@ class Case:
             logging.warning("No contours found")
             return None, gray_image, thresholded_image, gray_image
 
-        top_point = top_most_contour(contours)
-        right_point = right_most_contour(contours, top_point)
-        left_point = left_most_contour(contours, top_point)
+        top_point = self._top_most_contour(contours)
+        right_point = self._right_most_contour(contours, top_point)
+        left_point = self._left_most_contour(contours, top_point)
 
         ratio = self._calculate_line_ratio(left_point, top_point, right_point)
 
@@ -176,7 +213,7 @@ class Case:
             cv2.circle(overlay_image, point, 5, (0, 255, 0), -1)
 
         status_text = f"Ratio: {ratio:.2f}"
-        if ratio_is_fine(ratio):
+        if self._ratio_is_fine(ratio):
             status_text += " (OK)"
             flag_color = (0, 255, 0)
         else:
@@ -205,7 +242,7 @@ class Case:
         for i, ratio in enumerate(ratios):
             if ratio is None or not np.isfinite(ratio):
                 continue
-            if ratio_is_fine(ratio):
+            if self._ratio_is_fine(ratio):
                 if current_length == 0:
                     current_start = i
                 current_length += 1
