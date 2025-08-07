@@ -4,7 +4,7 @@ import numpy as np
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from common.eye import Eye
+    from models.eye import Eye
 
 
 def point_line_distance_show(

@@ -8,7 +8,7 @@ from pydicom import FileDataset
 import SimpleITK as sitk
 from matplotlib import pyplot as plt
 
-from common.eye import Eye, EyeSide
+from models.eye import Eye, EyeSide
 from common.segmentation import sam_segment_manual_point
 from models.core import get_core
 
