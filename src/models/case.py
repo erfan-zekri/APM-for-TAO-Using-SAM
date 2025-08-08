@@ -20,9 +20,9 @@ from models.core import get_core
 class Case:
     def __init__(self, path) -> None:
         self.path = path
-
-        self.group_name = None
-        self.pixel_spacing = None
+        self.all_paths = self._get_all_image_paths()
+        self.group_name = Path(self.all_paths[0]).parts[-3]
+        self.pixel_spacing = self._get_pixel_spacing(self.all_paths)
 
     def _get_all_image_paths(self):
         all_paths = glob(f"{self.path}/**/*.dcm", recursive=True)
@@ -75,12 +75,8 @@ class Case:
         return ds.PixelSpacing
 
     def _load_all_images(self):
-        all_paths = self._get_all_image_paths()
-        self.pixel_spacing = self._get_pixel_spacing(all_paths)
-        self.group_name = Path(all_paths[0]).parts[-3]
-
         images_df = pd.DataFrame()
-        for i, img_path in enumerate(tqdm(all_paths)):
+        for i, img_path in enumerate(tqdm(self.all_paths)):
             dc = dcm.dcmread(img_path)
 
             df_row = pd.DataFrame(
