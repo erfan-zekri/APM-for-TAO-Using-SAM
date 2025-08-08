@@ -3,11 +3,11 @@ import platform
 import logging
 from glob import glob
 from pathlib import Path
+from collections import defaultdict
 
 import cv2
 from tqdm import tqdm
 from matplotlib import pyplot as plt
-import pandas as pd
 import pydicom as dcm
 from pydicom import FileDataset
 import numpy as np
@@ -23,6 +23,7 @@ class Case:
         self.all_paths = self._get_all_image_paths()
         self.group_name = Path(self.all_paths[0]).parts[-3]
         self.pixel_spacing = self._get_pixel_spacing(self.all_paths)
+        self.slices = self._load_all_slices()
 
     def _get_all_image_paths(self):
         all_paths = glob(f"{self.path}/**/*.dcm", recursive=True)
@@ -42,33 +43,29 @@ class Case:
         # Get pixel spacing (row spacing, column spacing) in mm
         return ds.PixelSpacing
 
-    def _load_all_images(self):
-        images_df = pd.DataFrame()
-        for i, img_path in enumerate(tqdm(self.all_paths)):
-            dc = dcm.dcmread(img_path)
+    def _load_all_slices(self):
+        slices = [Slice(path) for path in tqdm(self.all_paths)]
 
-            df_row = pd.DataFrame(
-                {
-                    # Some patients have multiple study records
-                    "Patient ID": f"{dc.PatientID}_{dc.StudyInstanceUID}",
-                    "Series Number": dc.SeriesNumber,
-                    "Instance Number": dc.InstanceNumber,
-                    "Path": img_path,
-                },
-                index=[i],
-            )
+        # Group by (Patient ID, Series Number, View)
+        groups = defaultdict(list)
+        for s in slices:
+            key = (s.patient_id, s.series_number, s.img_view)
+            groups[key].append(s)
 
-            images_df = pd.concat([images_df, df_row])
+        # Filter groups with more than one slice and sort each group
+        filtered_slices = []
+        for group in groups.values():
+            if len(group) > 1:
+                sorted_group = sorted(group, key=lambda s: s.instance_number)
+                filtered_slices.extend(sorted_group)
 
-        grouped_df = (
-            images_df.groupby(["Patient ID", "Series Number"])
-            .filter(lambda x: len(x) > 1)
-            .sort_values(by=["Patient ID", "Series Number", "Instance Number"])
+        # Final sort like the original .sort_values
+        filtered_slices = sorted(
+            filtered_slices,
+            key=lambda s: (s.patient_id, s.series_number, s.img_view, s.instance_number)
         )
-        sorted_df = grouped_df.reset_index(drop=True)
-        sorted_df.head(10)
 
-        return images_df, sorted_df
+        return filtered_slices
 
     def _eye_with_most_area(self, eyes: list[Eye], side: EyeSide):
         max_area = 0
@@ -281,24 +278,21 @@ class Case:
             logging.warning("No green images to display.")
             return
 
-        # Load images
-        _, sorted_df = self._load_all_images()
-
-        # Filter the dataframe to include only the rows where the 'Path' is in 'green_image_paths'
+        # Normalize paths if on Windows
         os_name = platform.system()
-
         if os_name == "Windows":
             green_image_paths = [os.path.normpath(path) for path in green_image_paths]
-            sorted_df["Path"] = [os.path.normpath(path) for path in sorted_df["Path"]]
+            for slice in self.slices:
+                slice.img_path = os.path.normpath(slice.img_path)
 
-        serie_df = sorted_df[sorted_df["Path"].isin(green_image_paths)]
+        # Filter slices
+        selected_slices = [slice for slice in self.slices if slice.img_path in green_image_paths]
 
-        slides_count = serie_df.shape[0]
+
+        slides_count = len(selected_slices)
         all_eyes = []
-        for i in tqdm(range(slides_count)):
+        for slice in tqdm(selected_slices, desc="Processing Slices", total=slides_count):
             try:
-                slice_info = serie_df.iloc[i]
-                slice = Slice(slice_info["Path"])
                 eyes, _ = slice.process(
                     400, 20, self.pixel_spacing, show, self.group_name
                 )

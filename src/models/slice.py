@@ -16,6 +16,9 @@ class Slice:
         self.img_path = path
         self.dc = dcm.dcmread(path)
         self.img_view = self._get_orientation()
+        self.patient_id = f"{self.dc.PatientID}_{self.dc.StudyInstanceUID}"
+        self.series_number = self.dc.SeriesNumber
+        self.instance_number = self.dc.InstanceNumber
 
     def _get_orientation(self):
         orientation = self.dc.get("ImageOrientationPatient", None)
