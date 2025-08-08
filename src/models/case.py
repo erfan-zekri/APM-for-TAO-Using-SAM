@@ -30,38 +30,6 @@ class Case:
 
         return all_paths
 
-    def _get_orientation(self, dc):
-        orientation = dc.get("ImageOrientationPatient", None)
-        if orientation is None:
-            return "Unknown"
-
-        axial = [1, 0, 0, 0, 1, 0]
-        coronal = [1, 0, 0, 0, 0, -1]
-        sagittal = [0, 1, 0, 0, 0, -1]
-
-        axial_similarity = np.dot(orientation, axial) / (
-            np.linalg.norm(orientation) * np.linalg.norm(axial)
-        )
-        coronal_similarity = np.dot(orientation, coronal) / (
-            np.linalg.norm(orientation) * np.linalg.norm(coronal)
-        )
-        sagittal_similarity = np.dot(orientation, sagittal) / (
-            np.linalg.norm(orientation) * np.linalg.norm(sagittal)
-        )
-
-        if (
-            max([axial_similarity, coronal_similarity, sagittal_similarity])
-            == axial_similarity
-        ):
-            return "Axial"
-        elif (
-            max([axial_similarity, coronal_similarity, sagittal_similarity])
-            == coronal_similarity
-        ):
-            return "Coronal"
-        else:
-            return "Sagittal"
-
     def _get_pixel_spacing(self, file_paths):
         ds: FileDataset = dcm.dcmread(file_paths[0])
 
@@ -84,7 +52,6 @@ class Case:
                     # Some patients have multiple study records
                     "Patient ID": f"{dc.PatientID}_{dc.StudyInstanceUID}",
                     "Series Number": dc.SeriesNumber,
-                    "View": self._get_orientation(dc),
                     "Instance Number": dc.InstanceNumber,
                     "Path": img_path,
                 },
@@ -94,9 +61,9 @@ class Case:
             images_df = pd.concat([images_df, df_row])
 
         grouped_df = (
-            images_df.groupby(["Patient ID", "Series Number", "View"])
+            images_df.groupby(["Patient ID", "Series Number"])
             .filter(lambda x: len(x) > 1)
-            .sort_values(by=["Patient ID", "Series Number", "View", "Instance Number"])
+            .sort_values(by=["Patient ID", "Series Number", "Instance Number"])
         )
         sorted_df = grouped_df.reset_index(drop=True)
         sorted_df.head(10)
@@ -331,7 +298,7 @@ class Case:
         for i in tqdm(range(slides_count)):
             try:
                 slice_info = serie_df.iloc[i]
-                slice = Slice(slice_info)
+                slice = Slice(slice_info["Path"])
                 eyes, _ = slice.process(
                     400, 20, self.pixel_spacing, show, self.group_name
                 )

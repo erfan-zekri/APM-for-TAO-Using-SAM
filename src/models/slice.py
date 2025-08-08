@@ -1,9 +1,10 @@
 import logging
 import math
 
+import cv2
 from matplotlib import pyplot as plt
 import SimpleITK as sitk
-import cv2
+import pydicom as dcm
 import numpy as np
 
 from models.eye import Eye, EyeSide
@@ -11,9 +12,42 @@ from common.segmentation import sam_segment_manual_point
 
 
 class Slice:
-    def __init__(self, img) -> None:
-        self.img_path = img["Path"]
-        self.img_view = img["View"]
+    def __init__(self, path) -> None:
+        self.img_path = path
+        self.dc = dcm.dcmread(path)
+        self.img_view = self._get_orientation()
+
+    def _get_orientation(self):
+        orientation = self.dc.get("ImageOrientationPatient", None)
+        if orientation is None:
+            return "Unknown"
+
+        axial = [1, 0, 0, 0, 1, 0]
+        coronal = [1, 0, 0, 0, 0, -1]
+        sagittal = [0, 1, 0, 0, 0, -1]
+
+        axial_similarity = np.dot(orientation, axial) / (
+            np.linalg.norm(orientation) * np.linalg.norm(axial)
+        )
+        coronal_similarity = np.dot(orientation, coronal) / (
+            np.linalg.norm(orientation) * np.linalg.norm(coronal)
+        )
+        sagittal_similarity = np.dot(orientation, sagittal) / (
+            np.linalg.norm(orientation) * np.linalg.norm(sagittal)
+        )
+
+        if (
+            max([axial_similarity, coronal_similarity, sagittal_similarity])
+            == axial_similarity
+        ):
+            return "Axial"
+        elif (
+            max([axial_similarity, coronal_similarity, sagittal_similarity])
+            == coronal_similarity
+        ):
+            return "Coronal"
+        else:
+            return "Sagittal"
 
     def _visualize(
         self,
