@@ -14,11 +14,15 @@ from common.segmentation import sam_segment_manual_point
 class Slice:
     def __init__(self, path) -> None:
         self.img_path = path
+        
         self.dc = dcm.dcmread(path)
         self.img_view = self._get_orientation()
         self.patient_id = f"{self.dc.PatientID}_{self.dc.StudyInstanceUID}"
         self.series_number = self.dc.SeriesNumber
         self.instance_number = self.dc.InstanceNumber
+
+        self.ratio = None
+        self.corrected_image = None
 
     def _get_orientation(self):
         orientation = self.dc.get("ImageOrientationPatient", None)
@@ -470,6 +474,35 @@ class Slice:
             eval_dict_regular,
             eval_dict_canny,
         )
+    
+    def _convert_to_uint8(self, image_array):
+        min_val = np.min(image_array)
+        max_val = np.max(image_array)
+        uint8_image_array = np.interp(image_array, (min_val, max_val), (0, 255)).astype(
+            np.uint8
+        )
+        return uint8_image_array
+
+    def _set_bone_window_threshold(
+        self, image, lower_threshold=200, upper_threshold=2000
+    ):
+        _, thresh_image = cv2.threshold(
+            image, lower_threshold, upper_threshold, cv2.THRESH_BINARY
+        )
+        return thresh_image
+
+    def _find_contours(self, thresholded_image):
+        contours, _ = cv2.findContours(
+            thresholded_image, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )
+        return contours
+
+    def _calculate_line_ratio(self, p1, p2, p3):
+        length1 = np.linalg.norm(np.array(p1) - np.array(p2))
+        length2 = np.linalg.norm(np.array(p2) - np.array(p3))
+        if length2 == 0:
+            return float("inf")
+        return length1 / length2
 
     def process(
         self,
@@ -522,3 +555,53 @@ class Slice:
             eyes,
             eval_dict_regular,
         )
+
+    def calculate_ratio(self, image, raw_image):
+        if len(image.shape) == 2:
+            gray_image = image
+        else:
+            gray_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+        windowed = np.clip(raw_image, 170, 1000)
+        windowed_unit8 = self._convert_to_uint8(windowed)
+        thresholded_image = self._set_bone_window_threshold(windowed_unit8)
+        contours = self._find_contours(thresholded_image)
+
+        if not contours:
+            logging.warning("No contours found")
+            return None, gray_image, thresholded_image, gray_image
+
+        top_point = self._top_most_contour(contours)
+        right_point = self._right_most_contour(contours, top_point)
+        left_point = self._left_most_contour(contours, top_point)
+
+        self.ratio = self._calculate_line_ratio(left_point, top_point, right_point)
+
+        overlay_image = cv2.cvtColor(gray_image, cv2.COLOR_GRAY2BGR)
+        cv2.line(overlay_image, left_point, top_point, (255, 0, 0), 2)
+        cv2.line(overlay_image, top_point, right_point, (255, 0, 0), 2)
+        cv2.line(overlay_image, left_point, right_point, (255, 0, 0), 2)
+
+        for point in [left_point, top_point, right_point]:
+            cv2.circle(overlay_image, point, 5, (0, 255, 0), -1)
+
+        status_text = f"Ratio: {self.ratio:.2f}"
+        if self._ratio_is_fine(self.ratio):
+            status_text += " (OK)"
+            flag_color = (0, 255, 0)
+        else:
+            status_text += " (Not OK)"
+            flag_color = (0, 0, 255)
+
+        cv2.putText(
+            overlay_image,
+            status_text,
+            (10, 30),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            flag_color,
+            2,
+            cv2.LINE_AA,
+        )
+
+        return overlay_image

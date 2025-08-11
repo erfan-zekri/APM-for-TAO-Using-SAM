@@ -62,7 +62,12 @@ class Case:
         # Final sort like the original .sort_values
         filtered_slices = sorted(
             filtered_slices,
-            key=lambda s: (s.patient_id, s.series_number, s.img_view, s.instance_number)
+            key=lambda s: (
+                s.patient_id,
+                s.series_number,
+                s.img_view,
+                s.instance_number,
+            ),
         )
 
         return filtered_slices
@@ -85,113 +90,8 @@ class Case:
         )
         return uint8_image_array
 
-    def _set_bone_window_threshold(
-        self, image, lower_threshold=200, upper_threshold=2000
-    ):
-        _, thresh_image = cv2.threshold(
-            image, lower_threshold, upper_threshold, cv2.THRESH_BINARY
-        )
-        return thresh_image
-
-    def _find_contours(self, thresholded_image):
-        contours, _ = cv2.findContours(
-            thresholded_image, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-        )
-        return contours
-
-    def _calculate_line_ratio(self, p1, p2, p3):
-        length1 = np.linalg.norm(np.array(p1) - np.array(p2))
-        length2 = np.linalg.norm(np.array(p2) - np.array(p3))
-        if length2 == 0:
-            return float("inf")
-        return length1 / length2
-
-    def _top_most_contour(self, contours):
-        top_point = np.array([1000, 1000])
-        for cont in contours:
-            for pt in cont.squeeze(1):
-                if pt[1] < top_point[1]:
-                    top_point = pt
-        return tuple(top_point)
-
-    def _left_most_contour(self, contours, tp_pt):
-        img_size = 512
-        lt_pt = np.array([img_size, img_size])
-        min_dist = np.sqrt(img_size**2 + img_size**2)
-        for cont in contours:
-            for pt in cont.squeeze(1):
-                dist = np.sqrt((pt[0]) ** 2 + (pt[1]) ** 2)
-                dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
-                if dist < min_dist and dist_tp > 100:
-                    min_dist = dist
-                    lt_pt = pt
-        return tuple(lt_pt)
-
-    def _right_most_contour(self, contours, tp_pt):
-        img_size = 512
-        rt_pt = np.array([img_size, img_size])
-        min_dist = np.sqrt(img_size**2 + img_size**2)
-        for cont in contours:
-            for pt in cont.squeeze(1):
-                dist = np.sqrt((img_size - pt[0]) ** 2 + (pt[1]) ** 2)
-                dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
-                if dist < min_dist and dist_tp > 100:
-                    min_dist = dist
-                    rt_pt = pt
-        return tuple(rt_pt)
-
     def _ratio_is_fine(self, ratio):
         return ratio > 0.8 and ratio < 1.2
-
-    def _process_image(self, image, raw_image):
-        if len(image.shape) == 2:
-            gray_image = image
-        else:
-            gray_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-
-        windowed = np.clip(raw_image, 170, 1000)
-        windowed_unit8 = self._convert_to_uint8(windowed)
-        thresholded_image = self._set_bone_window_threshold(windowed_unit8)
-        contours = self._find_contours(thresholded_image)
-
-        if not contours:
-            logging.warning("No contours found")
-            return None, gray_image, thresholded_image, gray_image
-
-        top_point = self._top_most_contour(contours)
-        right_point = self._right_most_contour(contours, top_point)
-        left_point = self._left_most_contour(contours, top_point)
-
-        ratio = self._calculate_line_ratio(left_point, top_point, right_point)
-
-        overlay_image = cv2.cvtColor(gray_image, cv2.COLOR_GRAY2BGR)
-        cv2.line(overlay_image, left_point, top_point, (255, 0, 0), 2)
-        cv2.line(overlay_image, top_point, right_point, (255, 0, 0), 2)
-        cv2.line(overlay_image, left_point, right_point, (255, 0, 0), 2)
-
-        for point in [left_point, top_point, right_point]:
-            cv2.circle(overlay_image, point, 5, (0, 255, 0), -1)
-
-        status_text = f"Ratio: {ratio:.2f}"
-        if self._ratio_is_fine(ratio):
-            status_text += " (OK)"
-            flag_color = (0, 255, 0)
-        else:
-            status_text += " (Not OK)"
-            flag_color = (0, 0, 255)
-
-        cv2.putText(
-            overlay_image,
-            status_text,
-            (10, 30),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            1,
-            flag_color,
-            2,
-            cv2.LINE_AA,
-        )
-
-        return ratio, gray_image, thresholded_image, overlay_image
 
     def _find_longest_consecutive_green_sequence(self, ratios):
         max_length = 0
@@ -237,18 +137,18 @@ class Case:
         for slice_index in range(uint8_series.shape[0]):
             uint8_image = uint8_series[slice_index]
             raw_image = best_raw_series[slice_index]
-            ratio, original_image, thresholded_image, overlay_image = (
-                self._process_image(uint8_image, raw_image)
-            )
+            file_name = best_series_file_names[slice_index]
+            slice = Slice(file_name)
+            overlay_image = slice.calculate_ratio(uint8_image, raw_image)
 
-            if ratio is not None:
-                ratios.append(ratio)
+            if slice.ratio is not None:
+                ratios.append(slice.ratio)
                 images.append(overlay_image)
                 valid_image_paths.append(
                     best_series_file_names[slice_index]
                 )  # Store the path if ratio is valid
 
-                logging.info(f"Slice {slice_index}: Calculated ratio: {ratio}")
+                logging.info(f"Slice {slice_index}: Calculated ratio: {slice.ratio}")
             else:
                 ratios.append(None)
                 images.append(None)
@@ -286,12 +186,15 @@ class Case:
                 slice.img_path = os.path.normpath(slice.img_path)
 
         # Filter slices
-        selected_slices = [slice for slice in self.slices if slice.img_path in green_image_paths]
-
+        selected_slices: list[Slice] = [
+            slice for slice in self.slices if slice.img_path in green_image_paths
+        ]
 
         slides_count = len(selected_slices)
         all_eyes = []
-        for slice in tqdm(selected_slices, desc="Processing Slices", total=slides_count):
+        for slice in tqdm(
+            selected_slices, desc="Processing Slices", total=slides_count
+        ):
             try:
                 eyes, _ = slice.process(
                     400, 20, self.pixel_spacing, show, self.group_name
