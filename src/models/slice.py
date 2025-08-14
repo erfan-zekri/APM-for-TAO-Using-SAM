@@ -100,9 +100,9 @@ class Slice:
         axs[2, 1].set_title("Circle Detection")
         plt.show()
 
-    def _get_img_arr(self):
-        image = sitk.ReadImage(self.img_path)
-        img_arr = sitk.GetArrayFromImage(image)[0]
+    def _get_img_arr(self) -> np.ndarray:
+        image: sitk.Image = sitk.ReadImage(self.img_path)
+        img_arr: np.ndarray = sitk.GetArrayFromImage(image)[0]
         return img_arr
 
     def ـcalculate_triangle_area(self, pt1, pt2, pt3):
@@ -526,7 +526,7 @@ class Slice:
         show=False,
         group_name="",
     ):
-        img = self._get_img_arr()
+        img: np.ndarray = self._get_img_arr()
 
         axs = None
         if show:
