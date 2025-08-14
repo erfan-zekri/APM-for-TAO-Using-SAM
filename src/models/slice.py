@@ -1,5 +1,7 @@
 import logging
 import math
+import platform
+import os
 
 import cv2
 from matplotlib import pyplot as plt
@@ -11,8 +13,13 @@ from models.eye import Eye, EyeSide
 from common.segmentation import sam_segment_manual_point
 
 
+os_name = platform.system()
+
+
 class Slice:
     def __init__(self, path) -> None:
+        if os_name == "Windows":
+            path = os.path.normpath(path)
         self.img_path = path
 
         self.dc = dcm.dcmread(path)

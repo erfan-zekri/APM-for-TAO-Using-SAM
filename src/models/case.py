@@ -16,6 +16,9 @@ from models.slice import Slice
 from models.core import get_core
 
 
+os_name = platform.system()
+
+
 class Case:
     def __init__(self, path) -> None:
         self.path = path
@@ -124,56 +127,44 @@ class Case:
 
         uint8_series = self._convert_to_uint8(best_raw_series)
 
-        valid_image_paths = []  # List to store paths of valid slices
-        slices: list[Slice] = []
+        # Normalize paths if on Windows
+        if os_name == "Windows":
+            best_series_file_names = [
+                os.path.normpath(path) for path in best_series_file_names
+            ]
 
-        for slice_index in range(uint8_series.shape[0]):
+        slices: list[Slice] = [
+            slice for slice in self.slices if slice.img_path in best_series_file_names
+        ]
+        valid_slices: list[Slice] = []
+
+        for slice_index, slice in enumerate(slices):
             uint8_image = uint8_series[slice_index]
             raw_image = best_raw_series[slice_index]
-            file_name = best_series_file_names[slice_index]
-            slice = Slice(file_name)
             slice.calculate_ratio_and_overlay_image(uint8_image, raw_image)
-            slices.append(slice)
 
             if slice.ratio is not None:
-                valid_image_paths.append(
-                    best_series_file_names[slice_index]
-                )  # Store the path if ratio is valid
-
+                valid_slices.append(slice)  # Store the slice if ratio is valid
                 logging.info(f"Slice {slice_index}: Calculated ratio: {slice.ratio}")
 
-        start, length = self._find_longest_consecutive_green_sequence(slices)
+        start, length = self._find_longest_consecutive_green_sequence(valid_slices)
 
         if length > 0:
             logging.info(
                 f"Longest consecutive green sequence starts at index {start} with length {length}."
             )
-            green_image_paths = valid_image_paths[
-                start : start + length
-            ]  # Get paths of the green images
-            return green_image_paths  # Return both green images and their paths
+            green_slices = valid_slices[start : start + length]
+            return green_slices
         else:
             logging.warning("No consecutive green sequences found.")
             return []
 
     def process(self, show=False) -> tuple[Eye | None, Eye | None] | None:
-        green_image_paths = self._process_dicom_images()
+        selected_slices: list[Slice] = self._process_dicom_images()
 
-        if not green_image_paths:
+        if not selected_slices:
             logging.warning("No green images to display.")
             return
-
-        # Normalize paths if on Windows
-        os_name = platform.system()
-        if os_name == "Windows":
-            green_image_paths = [os.path.normpath(path) for path in green_image_paths]
-            for slice in self.slices:
-                slice.img_path = os.path.normpath(slice.img_path)
-
-        # Filter slices
-        selected_slices: list[Slice] = [
-            slice for slice in self.slices if slice.img_path in green_image_paths
-        ]
 
         slides_count = len(selected_slices)
         all_eyes = []
