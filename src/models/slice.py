@@ -14,7 +14,7 @@ from common.segmentation import sam_segment_manual_point
 class Slice:
     def __init__(self, path) -> None:
         self.img_path = path
-        
+
         self.dc = dcm.dcmread(path)
         self.img_view = self._get_orientation()
         self.patient_id = f"{self.dc.PatientID}_{self.dc.StudyInstanceUID}"
@@ -22,7 +22,14 @@ class Slice:
         self.instance_number = self.dc.InstanceNumber
 
         self.ratio = None
+        self.overlay_image = None
         self.corrected_image = None
+
+    @property
+    def ratio_is_fine(self):
+        if self.ratio is None:
+            raise ValueError("Ratio has not been calculated yet.")
+        return self._ratio_is_fine(self.ratio)
 
     def _get_orientation(self):
         orientation = self.dc.get("ImageOrientationPatient", None)
@@ -474,7 +481,7 @@ class Slice:
             eval_dict_regular,
             eval_dict_canny,
         )
-    
+
     def _convert_to_uint8(self, image_array):
         min_val = np.min(image_array)
         max_val = np.max(image_array)
@@ -556,7 +563,7 @@ class Slice:
             eval_dict_regular,
         )
 
-    def calculate_ratio(self, image, raw_image):
+    def calculate_ratio_and_overlay_image(self, image, raw_image):
         if len(image.shape) == 2:
             gray_image = image
         else:
@@ -604,4 +611,6 @@ class Slice:
             cv2.LINE_AA,
         )
 
-        return overlay_image
+        self.overlay_image = overlay_image
+
+        return True

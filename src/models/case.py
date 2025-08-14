@@ -5,7 +5,6 @@ from glob import glob
 from pathlib import Path
 from collections import defaultdict
 
-import cv2
 from tqdm import tqdm
 from matplotlib import pyplot as plt
 import pydicom as dcm
@@ -90,19 +89,16 @@ class Case:
         )
         return uint8_image_array
 
-    def _ratio_is_fine(self, ratio):
-        return ratio > 0.8 and ratio < 1.2
-
-    def _find_longest_consecutive_green_sequence(self, ratios):
+    def _find_longest_consecutive_green_sequence(self, slices: list[Slice]):
         max_length = 0
         max_start = 0
         current_length = 0
         current_start = 0
 
-        for i, ratio in enumerate(ratios):
-            if ratio is None or not np.isfinite(ratio):
+        for i, slice in enumerate(slices):
+            if slice.ratio is None or not np.isfinite(slice.ratio):
                 continue
-            if self._ratio_is_fine(ratio):
+            if slice.ratio_is_fine:
                 if current_length == 0:
                     current_start = i
                 current_length += 1
@@ -130,51 +126,44 @@ class Case:
 
         uint8_series = self._convert_to_uint8(best_raw_series)
 
-        ratios = []
-        images = []
+        # ratios = []
+        # images = []
         valid_image_paths = []  # List to store paths of valid slices
+        slices: list[Slice] = []
 
         for slice_index in range(uint8_series.shape[0]):
             uint8_image = uint8_series[slice_index]
             raw_image = best_raw_series[slice_index]
             file_name = best_series_file_names[slice_index]
             slice = Slice(file_name)
-            overlay_image = slice.calculate_ratio(uint8_image, raw_image)
+            slice.calculate_ratio_and_overlay_image(uint8_image, raw_image)
+            slices.append(slice)
 
             if slice.ratio is not None:
-                ratios.append(slice.ratio)
-                images.append(overlay_image)
                 valid_image_paths.append(
                     best_series_file_names[slice_index]
                 )  # Store the path if ratio is valid
 
                 logging.info(f"Slice {slice_index}: Calculated ratio: {slice.ratio}")
-            else:
-                ratios.append(None)
-                images.append(None)
 
-        start, length = self._find_longest_consecutive_green_sequence(ratios)
+        start, length = self._find_longest_consecutive_green_sequence(slices)
 
         if length > 0:
             logging.info(
                 f"Longest consecutive green sequence starts at index {start} with length {length}."
             )
-            green_images = images[start : start + length]
             green_image_paths = valid_image_paths[
                 start : start + length
             ]  # Get paths of the green images
-            return (
-                green_images,
-                green_image_paths,
-            )  # Return both green images and their paths
+            return green_image_paths  # Return both green images and their paths
         else:
             logging.warning("No consecutive green sequences found.")
-            return [], []
+            return []
 
     def process(self, show=False) -> tuple[Eye | None, Eye | None] | None:
-        green_images, green_image_paths = self._process_dicom_images()
+        green_image_paths = self._process_dicom_images()
 
-        if not green_images:
+        if not green_image_paths:
             logging.warning("No green images to display.")
             return
 
@@ -204,7 +193,7 @@ class Case:
                     plt.waitforbuttonpress()
                     plt.close()
             except Exception as e:
-                logging.error(f"Failed to process slide {i}: {e}")
+                logging.error(f"Failed to process slide: {e}")
 
         best_left_eye = self._eye_with_most_area(all_eyes, EyeSide.LEFT)
         best_right_eye = self._eye_with_most_area(all_eyes, EyeSide.RIGHT)
