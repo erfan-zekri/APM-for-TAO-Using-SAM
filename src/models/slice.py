@@ -1,19 +1,74 @@
 import logging
 import math
+import platform
+import os
 
+import cv2
 from matplotlib import pyplot as plt
 import SimpleITK as sitk
-import cv2
+import pydicom as dcm
 import numpy as np
 
 from models.eye import Eye, EyeSide
 from common.segmentation import sam_segment_manual_point
 
 
+os_name = platform.system()
+
+
 class Slice:
-    def __init__(self, img) -> None:
-        self.img_path = img["Path"]
-        self.img_view = img["View"]
+    def __init__(self, path) -> None:
+        if os_name == "Windows":
+            path = os.path.normpath(path)
+        self.img_path = path
+
+        self.dc = dcm.dcmread(path)
+        self.img_view = self._get_orientation()
+        self.patient_id = f"{self.dc.PatientID}_{self.dc.StudyInstanceUID}"
+        self.series_number = self.dc.SeriesNumber
+        self.instance_number = self.dc.InstanceNumber
+
+        self.ratio = None
+        self.overlay_image = None
+        self.rotation_corrected_image = None
+
+    @property
+    def ratio_is_fine(self):
+        if self.ratio is None:
+            raise ValueError("Ratio has not been calculated yet.")
+        return self._ratio_is_fine(self.ratio)
+
+    def _get_orientation(self):
+        orientation = self.dc.get("ImageOrientationPatient", None)
+        if orientation is None:
+            return "Unknown"
+
+        axial = [1, 0, 0, 0, 1, 0]
+        coronal = [1, 0, 0, 0, 0, -1]
+        sagittal = [0, 1, 0, 0, 0, -1]
+
+        axial_similarity = np.dot(orientation, axial) / (
+            np.linalg.norm(orientation) * np.linalg.norm(axial)
+        )
+        coronal_similarity = np.dot(orientation, coronal) / (
+            np.linalg.norm(orientation) * np.linalg.norm(coronal)
+        )
+        sagittal_similarity = np.dot(orientation, sagittal) / (
+            np.linalg.norm(orientation) * np.linalg.norm(sagittal)
+        )
+
+        if (
+            max([axial_similarity, coronal_similarity, sagittal_similarity])
+            == axial_similarity
+        ):
+            return "Axial"
+        elif (
+            max([axial_similarity, coronal_similarity, sagittal_similarity])
+            == coronal_similarity
+        ):
+            return "Coronal"
+        else:
+            return "Sagittal"
 
     def _visualize(
         self,
@@ -45,9 +100,9 @@ class Slice:
         axs[2, 1].set_title("Circle Detection")
         plt.show()
 
-    def _get_img_arr(self):
-        image = sitk.ReadImage(self.img_path)
-        img_arr = sitk.GetArrayFromImage(image)[0]
+    def _get_img_arr(self) -> np.ndarray:
+        image: sitk.Image = sitk.ReadImage(self.img_path)
+        img_arr: np.ndarray = sitk.GetArrayFromImage(image)[0]
         return img_arr
 
     def ـcalculate_triangle_area(self, pt1, pt2, pt3):
@@ -218,7 +273,13 @@ class Slice:
         )
 
     def _analyze_and_annotate_eyes(
-        self, img_draw, eyes, eval_dict_regular, pixel_spacing, show=False, axs=None
+        self,
+        img_draw,
+        eyes: list[Eye],
+        eval_dict_regular,
+        pixel_spacing,
+        show=False,
+        axs=None,
     ):
         if not eyes:
             if show and axs:
@@ -434,6 +495,35 @@ class Slice:
             eval_dict_canny,
         )
 
+    def _convert_to_uint8(self, image_array):
+        min_val = np.min(image_array)
+        max_val = np.max(image_array)
+        uint8_image_array = np.interp(image_array, (min_val, max_val), (0, 255)).astype(
+            np.uint8
+        )
+        return uint8_image_array
+
+    def _set_bone_window_threshold(
+        self, image, lower_threshold=200, upper_threshold=2000
+    ):
+        _, thresh_image = cv2.threshold(
+            image, lower_threshold, upper_threshold, cv2.THRESH_BINARY
+        )
+        return thresh_image
+
+    def _find_contours(self, thresholded_image):
+        contours, _ = cv2.findContours(
+            thresholded_image, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )
+        return contours
+
+    def _calculate_line_ratio(self, p1, p2, p3):
+        length1 = np.linalg.norm(np.array(p1) - np.array(p2))
+        length2 = np.linalg.norm(np.array(p2) - np.array(p3))
+        if length2 == 0:
+            return float("inf")
+        return length1 / length2
+
     def process(
         self,
         window_width,
@@ -442,7 +532,13 @@ class Slice:
         show=False,
         group_name="",
     ):
-        img = self._get_img_arr()
+        if bool(int(os.getenv("APPLY_CORRECTION", 0))):
+            img: np.ndarray = self.rotation_corrected_image
+            img[img == 0] = np.min(
+                img
+            )  # to delete borders created by rotation correction
+        else:
+            img: np.ndarray = self._get_img_arr()
 
         axs = None
         if show:
@@ -485,3 +581,59 @@ class Slice:
             eyes,
             eval_dict_regular,
         )
+
+    def calculate_ratio_and_overlay_image(self):
+        uint8_corrected_image = self._convert_to_uint8(self.rotation_corrected_image)
+        if len(uint8_corrected_image.shape) == 2:
+            gray_image = uint8_corrected_image
+        else:
+            gray_image = cv2.cvtColor(uint8_corrected_image, cv2.COLOR_BGR2GRAY)
+
+        windowed = np.clip(self.rotation_corrected_image, 170, 1000)
+        windowed_unit8 = self._convert_to_uint8(windowed)
+        thresholded_image = self._set_bone_window_threshold(windowed_unit8)
+        contours = self._find_contours(thresholded_image)
+
+        if not contours:
+            logging.warning("No contours found")
+            return None, gray_image, thresholded_image, gray_image
+
+        top_point = self._top_most_contour(contours)
+        right_point = self._right_most_contour(contours, top_point)
+        left_point = self._left_most_contour(contours, top_point)
+
+        self.ratio = self._calculate_line_ratio(left_point, top_point, right_point)
+
+        overlay_image = cv2.cvtColor(gray_image, cv2.COLOR_GRAY2BGR)
+        cv2.line(overlay_image, left_point, top_point, (255, 0, 0), 2)
+        cv2.line(overlay_image, top_point, right_point, (255, 0, 0), 2)
+        cv2.line(overlay_image, left_point, right_point, (255, 0, 0), 2)
+
+        for point in [left_point, top_point, right_point]:
+            cv2.circle(overlay_image, point, 5, (0, 255, 0), -1)
+
+        status_text = f"Ratio: {self.ratio:.2f}"
+        if self._ratio_is_fine(self.ratio):
+            status_text += " (OK)"
+            flag_color = (0, 255, 0)
+        else:
+            status_text += " (Not OK)"
+            flag_color = (0, 0, 255)
+
+        cv2.putText(
+            overlay_image,
+            status_text,
+            (10, 30),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            flag_color,
+            2,
+            cv2.LINE_AA,
+        )
+
+        self.overlay_image = overlay_image
+
+        return True
+
+    def set_rotation_corrected_image(self, corrected_image):
+        self.rotation_corrected_image = corrected_image
