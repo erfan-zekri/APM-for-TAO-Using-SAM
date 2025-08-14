@@ -82,14 +82,6 @@ class Case:
                     max_area_eye = eye
         return max_area_eye
 
-    def _convert_to_uint8(self, image_array):
-        min_val = np.min(image_array)
-        max_val = np.max(image_array)
-        uint8_image_array = np.interp(image_array, (min_val, max_val), (0, 255)).astype(
-            np.uint8
-        )
-        return uint8_image_array
-
     def _find_longest_consecutive_green_sequence(self, slices: list[Slice]):
         max_length = 0
         max_start = 0
@@ -125,8 +117,6 @@ class Case:
             logging.warning("No DICOM series found.")
             return [], []
 
-        uint8_series = self._convert_to_uint8(best_raw_series)
-
         # Normalize paths if on Windows
         if os_name == "Windows":
             best_series_file_names = [
@@ -139,9 +129,8 @@ class Case:
         valid_slices: list[Slice] = []
 
         for slice_index, slice in enumerate(slices):
-            uint8_image = uint8_series[slice_index]
-            raw_image = best_raw_series[slice_index]
-            slice.calculate_ratio_and_overlay_image(uint8_image, raw_image)
+            slice.set_corrected_image(best_raw_series[slice_index])
+            slice.calculate_ratio_and_overlay_image()
 
             if slice.ratio is not None:
                 valid_slices.append(slice)  # Store the slice if ratio is valid

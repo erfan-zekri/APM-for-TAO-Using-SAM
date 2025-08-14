@@ -570,13 +570,14 @@ class Slice:
             eval_dict_regular,
         )
 
-    def calculate_ratio_and_overlay_image(self, image, raw_image):
-        if len(image.shape) == 2:
-            gray_image = image
+    def calculate_ratio_and_overlay_image(self):
+        uint8_corrected_image = self._convert_to_uint8(self.corrected_image)
+        if len(uint8_corrected_image.shape) == 2:
+            gray_image = uint8_corrected_image
         else:
-            gray_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            gray_image = cv2.cvtColor(uint8_corrected_image, cv2.COLOR_BGR2GRAY)
 
-        windowed = np.clip(raw_image, 170, 1000)
+        windowed = np.clip(self.corrected_image, 170, 1000)
         windowed_unit8 = self._convert_to_uint8(windowed)
         thresholded_image = self._set_bone_window_threshold(windowed_unit8)
         contours = self._find_contours(thresholded_image)
@@ -621,3 +622,6 @@ class Slice:
         self.overlay_image = overlay_image
 
         return True
+
+    def set_corrected_image(self, corrected_image):
+        self.corrected_image = corrected_image
