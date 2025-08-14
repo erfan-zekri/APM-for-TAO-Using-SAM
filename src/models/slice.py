@@ -526,7 +526,10 @@ class Slice:
         show=False,
         group_name="",
     ):
-        img: np.ndarray = self._get_img_arr()
+        if bool(int(os.getenv("APPLY_CORRECTION", 0))):
+            img: np.ndarray = self.rotation_corrected_image
+        else:
+            img: np.ndarray = self._get_img_arr()
 
         axs = None
         if show:
