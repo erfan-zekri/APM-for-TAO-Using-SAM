@@ -19,10 +19,10 @@ from models.core import get_core
 class Case:
     def __init__(self, path) -> None:
         self.path = path
-        self.all_paths = self._get_all_image_paths()
-        self.group_name = Path(self.all_paths[0]).parts[-3]
-        self.pixel_spacing = self._get_pixel_spacing(self.all_paths)
-        self.slices = self._load_all_slices()
+        self.all_slices_path = self._get_all_image_paths()
+        self.group_name = Path(self.all_slices_path[0]).parts[-3]
+        self.slices: list[Slice] = self._load_all_slices()
+        self.pixel_spacing = self._get_pixel_spacing()
 
     def _get_all_image_paths(self):
         all_paths = glob(f"{self.path}/**/*.dcm", recursive=True)
@@ -30,20 +30,18 @@ class Case:
 
         return all_paths
 
-    def _get_pixel_spacing(self, file_paths):
-        ds: FileDataset = dcm.dcmread(file_paths[0])
-
+    def _get_pixel_spacing(self):
         # Check if Pixel Spacing attribute is available
-        if "PixelSpacing" not in ds:
+        if "PixelSpacing" not in self.slices[0].dc:
             raise ValueError(
                 "Pixel Spacing information is not available in the DICOM file."
             )
 
         # Get pixel spacing (row spacing, column spacing) in mm
-        return ds.PixelSpacing
+        return self.slices[0].dc.PixelSpacing
 
     def _load_all_slices(self):
-        slices = [Slice(path) for path in tqdm(self.all_paths)]
+        slices = [Slice(path) for path in tqdm(self.all_slices_path)]
 
         # Group by (Patient ID, Series Number, View)
         groups = defaultdict(list)
@@ -126,8 +124,6 @@ class Case:
 
         uint8_series = self._convert_to_uint8(best_raw_series)
 
-        # ratios = []
-        # images = []
         valid_image_paths = []  # List to store paths of valid slices
         slices: list[Slice] = []
 
