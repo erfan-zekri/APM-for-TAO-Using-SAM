@@ -30,7 +30,7 @@ class Slice:
 
         self.ratio = None
         self.overlay_image = None
-        self.corrected_image = None
+        self.rotation_corrected_image = None
 
     @property
     def ratio_is_fine(self):
@@ -571,13 +571,13 @@ class Slice:
         )
 
     def calculate_ratio_and_overlay_image(self):
-        uint8_corrected_image = self._convert_to_uint8(self.corrected_image)
+        uint8_corrected_image = self._convert_to_uint8(self.rotation_corrected_image)
         if len(uint8_corrected_image.shape) == 2:
             gray_image = uint8_corrected_image
         else:
             gray_image = cv2.cvtColor(uint8_corrected_image, cv2.COLOR_BGR2GRAY)
 
-        windowed = np.clip(self.corrected_image, 170, 1000)
+        windowed = np.clip(self.rotation_corrected_image, 170, 1000)
         windowed_unit8 = self._convert_to_uint8(windowed)
         thresholded_image = self._set_bone_window_threshold(windowed_unit8)
         contours = self._find_contours(thresholded_image)
@@ -623,5 +623,5 @@ class Slice:
 
         return True
 
-    def set_corrected_image(self, corrected_image):
-        self.corrected_image = corrected_image
+    def set_rotation_corrected_image(self, corrected_image):
+        self.rotation_corrected_image = corrected_image

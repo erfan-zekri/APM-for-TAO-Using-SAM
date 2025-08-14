@@ -129,7 +129,7 @@ class Case:
         valid_slices: list[Slice] = []
 
         for slice_index, slice in enumerate(slices):
-            slice.set_corrected_image(best_raw_series[slice_index])
+            slice.set_rotation_corrected_image(best_raw_series[slice_index])
             slice.calculate_ratio_and_overlay_image()
 
             if slice.ratio is not None:
