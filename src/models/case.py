@@ -7,8 +7,6 @@ from collections import defaultdict
 
 from tqdm import tqdm
 from matplotlib import pyplot as plt
-import pydicom as dcm
-from pydicom import FileDataset
 import numpy as np
 
 from models.eye import Eye, EyeSide

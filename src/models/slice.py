@@ -273,7 +273,13 @@ class Slice:
         )
 
     def _analyze_and_annotate_eyes(
-        self, img_draw, eyes, eval_dict_regular, pixel_spacing, show=False, axs=None
+        self,
+        img_draw,
+        eyes: list[Eye],
+        eval_dict_regular,
+        pixel_spacing,
+        show=False,
+        axs=None,
     ):
         if not eyes:
             if show and axs:
@@ -528,6 +534,9 @@ class Slice:
     ):
         if bool(int(os.getenv("APPLY_CORRECTION", 0))):
             img: np.ndarray = self.rotation_corrected_image
+            img[img == 0] = np.min(
+                img
+            )  # to delete borders created by rotation correction
         else:
             img: np.ndarray = self._get_img_arr()
 
