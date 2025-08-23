@@ -148,17 +148,17 @@ class Slice:
         fourth_point = (nose_tip[0], right_bone[1] + int(y_distance * 0.75))
 
         # Define rectangle coordinates
-        x_min = min(left_bone[0], right_bone[0])
-        x_max = max(left_bone[0], right_bone[0])
-        y_min = min(nose_tip[1], fourth_point[1])
-        y_max = max(nose_tip[1], fourth_point[1])
+        x_min = min(left_bone[0], right_bone[0]) - int(y_distance * 0.5)
+        x_max = max(left_bone[0], right_bone[0]) + int(y_distance * 0.5)
+        y_min = min(nose_tip[1], fourth_point[1]) - int(y_distance * 0.5) 
+        y_max = max(nose_tip[1], fourth_point[1])  
 
         # Create mask and draw rectangle
         mask = np.zeros_like(img, dtype=np.uint8)
         cv2.rectangle(mask, (x_min, y_min), (x_max, y_max), 255, thickness=-1)
 
         # Apply mask to the original image
-        masked_img = cv2.bitwise_and(img, mask) * bone_mask
+        masked_img = cv2.bitwise_and(img, mask) 
 
         return masked_img
 
