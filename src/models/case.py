@@ -84,7 +84,8 @@ class Case:
         max_length = 0
         max_start = 0
         current_length = 0
-        current_start = 0
+        current_start = None
+        bad_count = 0
 
         for i, slice in enumerate(slices):
             if slice.ratio is None or not np.isfinite(slice.ratio):
@@ -93,12 +94,26 @@ class Case:
                 if current_length == 0:
                     current_start = i
                 current_length += 1
+                bad_count = 0
             else:
-                if current_length > max_length:
-                    max_length = current_length
-                    max_start = current_start
-                current_length = 0
+                bad_count += 1
+                if bad_count == 1:  
+                    # tolerate the first bad slice
+                    if current_length == 0:
+                        # don’t let the first slice of the streak be bad
+                        bad_count = 0
+                    else:
+                        current_length += 1
+                else:  
+                    # 2nd bad slice → streak ends
+                    if current_length > max_length:
+                        max_length = current_length
+                        max_start = current_start
+                    current_length = 0
+                    current_start = None
+                    bad_count = 0  # reset tolerance after breaking
 
+        # check last streak at the end
         if current_length > max_length:
             max_length = current_length
             max_start = current_start
