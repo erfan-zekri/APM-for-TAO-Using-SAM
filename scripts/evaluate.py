@@ -1,0 +1,69 @@
+import argparse
+from pathlib import Path
+import sys
+
+import pandas as pd
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
+
+def normalize_to_bool(df: pd.Series) -> pd.Series:
+    """Convert 'positive/negative' strings to boolean True/False."""
+    def convert_value(val):
+        val = str(val).strip().lower()
+        if val in ["positive", "true", "1", "yes"]:
+            return True
+        elif val in ["negative", "false", "0", "no"]:
+            return False
+        elif val == "" or val == "nan":
+            return None
+        else:
+            raise ValueError(f"Invalid value in file: {val}")
+    return df.map(convert_value)
+    
+def evaluate_eye(y_true, y_pred):
+    """Evaluate one eye and print detailed metrics."""
+    acc = accuracy_score(y_true, y_pred)
+    prec = precision_score(y_true, y_pred, zero_division=0)
+    rec = recall_score(y_true, y_pred, zero_division=0)
+    f1 = f1_score(y_true, y_pred, zero_division=0)
+
+    tn, fp, fn, tp = confusion_matrix(y_true, y_pred).ravel()
+
+    print(f"  Accuracy : {acc:.4f}")
+    print(f"  Precision: {prec:.4f}")
+    print(f"  Recall   : {rec:.4f}")
+    print(f"  F1 Score : {f1:.4f}")
+    print("  Confusion Matrix:")
+    print(f"    TP={tp}, TN={tn}, FP={fp}, FN={fn}")
+
+def evaluate(predicted_path: Path, ground_truth_path: Path):
+    # Load files
+    try:
+        pred_df = pd.read_csv(predicted_path, engine="python", header=None)
+        gt_df = pd.read_excel(ground_truth_path)
+    except Exception as e:
+        print(f"❌ Error reading files: {e}")
+        sys.exit(1)
+
+    print(pred_df.head())
+    pred_right_eye = normalize_to_bool(pred_df.loc[:, "Right_Eye_Ophthalmopathy"])
+    gt_right_eye = normalize_to_bool(gt_df.loc[:, "R proptosis"])
+
+    pred_left_eye = normalize_to_bool(pred_df.loc[:, "Left_Eye_Ophthalmopathy"])
+    gt_left_eye = normalize_to_bool(gt_df.loc[:, "L proptosis"])
+
+    # Right eye
+    print("Right Eye Evaluation:")
+    evaluate_eye(gt_right_eye, pred_right_eye)
+
+    # Left eye
+    print("\nLeft Eye Evaluation:")
+    evaluate_eye(gt_left_eye, pred_left_eye)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Compare predicted and ground truth files.")
+    parser.add_argument("predicted_file_path", type=Path, help="Path to the predicted file")
+    parser.add_argument("ground_truth_file_path", type=Path, help="Path to the ground truth file")
+    args = parser.parse_args()
+    
+    evaluate(args.predicted_file_path, args.ground_truth_file_path)
