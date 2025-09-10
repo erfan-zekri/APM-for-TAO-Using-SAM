@@ -14,12 +14,14 @@ RESULTS_PATH = os.getenv("RESULTS_PATH", "results")
 SAVE_RESULTS = bool(int(os.getenv("SAVE_RESULTS", "0")))
 CASE_FILTERS = os.getenv("CASE_FILTERS", "")
 CASE_FILTERS = [case.strip() for case in CASE_FILTERS.split(",") if case.strip()]
-
+START_CASE = os.getenv("START_CASE", "")
+END_CASE = os.getenv("END_CASE", "")
 
 def main(root_path):
     group_types = [
         d for d in os.listdir(root_path) if os.path.isdir(os.path.join(root_path, d))
     ]
+    start = not bool(START_CASE)
 
     for group_type in group_types:
         df = pd.DataFrame(
@@ -40,7 +42,12 @@ def main(root_path):
             gc.collect()
             if CASE_FILTERS and case_name not in CASE_FILTERS:
                 continue
-
+            if case_name == START_CASE:
+                start = True
+            if case_name == END_CASE:
+                start = False
+            if not start:
+                continue
             case_path = os.path.join(group_path, case_name)
             case = Case(case_path)
             try:
