@@ -39,7 +39,6 @@ def main(root_path):
         )
         group_path = os.path.join(root_path, group_type)
         for idx, case_name in enumerate(sorted(os.listdir(group_path))):
-            gc.collect()
             if CASE_FILTERS and case_name not in CASE_FILTERS:
                 continue
             if case_name == START_CASE:
@@ -95,6 +94,10 @@ def main(root_path):
                 logging.error(
                     f"Error processing case {case_name} in group {group_type}: {e}"
                 )
+            finally:
+                case.close()
+                case = None
+                gc.collect()
 
             if SAVE_RESULTS and not df.empty:
                 os.makedirs(RESULTS_PATH, exist_ok=True)
