@@ -2,11 +2,13 @@ import logging
 import math
 import platform
 import os
+import gc
 
 import cv2
 from matplotlib import pyplot as plt
 import SimpleITK as sitk
 import pydicom as dcm
+from pydicom import FileDataset
 import numpy as np
 
 from models.eye import Eye, EyeSide
@@ -22,7 +24,7 @@ class Slice:
             path = os.path.normpath(path)
         self.img_path = path
 
-        self.dc = dcm.dcmread(path)
+        self.dc: FileDataset = dcm.dcmread(path)
         self.img_view = self._get_orientation()
         self.patient_id = f"{self.dc.PatientID}_{self.dc.StudyInstanceUID}"
         self.series_number = self.dc.SeriesNumber
@@ -31,6 +33,14 @@ class Slice:
         self.ratio = None
         self.overlay_image = None
         self.rotation_corrected_image = None
+
+    def __del__(self):
+        # Best-effort cleanup when object is collected
+        try:
+            self.close()
+        except Exception:
+            # Avoid raising in __del__
+            pass
 
     @property
     def ratio_is_fine(self):
@@ -150,15 +160,15 @@ class Slice:
         # Define rectangle coordinates
         x_min = min(left_bone[0], right_bone[0]) - int(y_distance * 0.5)
         x_max = max(left_bone[0], right_bone[0]) + int(y_distance * 0.5)
-        y_min = min(nose_tip[1], fourth_point[1]) - int(y_distance * 0.5) 
-        y_max = max(nose_tip[1], fourth_point[1])  
+        y_min = min(nose_tip[1], fourth_point[1]) - int(y_distance * 0.5)
+        y_max = max(nose_tip[1], fourth_point[1])
 
         # Create mask and draw rectangle
         mask = np.zeros_like(img, dtype=np.uint8)
         cv2.rectangle(mask, (x_min, y_min), (x_max, y_max), 255, thickness=-1)
 
         # Apply mask to the original image
-        masked_img = cv2.bitwise_and(img, mask) 
+        masked_img = cv2.bitwise_and(img, mask)
 
         return masked_img
 
@@ -637,3 +647,23 @@ class Slice:
 
     def set_rotation_corrected_image(self, corrected_image):
         self.rotation_corrected_image = corrected_image
+
+    def close(self):
+        """Explicit cleanup: release large attributes and close any file handles."""
+        try:
+            # If pydicom Dataset has a fileobj or file handle, close it first
+            if hasattr(self.dc, "fileobj") and getattr(self.dc, "fileobj") is not None:
+                try:
+                    self.dc.fileobj.close()
+                except Exception:
+                    pass
+
+            # Remove references to large objects so GC can reclaim them
+            self.dc = None
+            self.img_view = None
+            self.overlay_image = None
+            self.rotation_corrected_image = None
+            self.ratio = None
+        finally:
+            # hint to GC (optional)
+            gc.collect()
