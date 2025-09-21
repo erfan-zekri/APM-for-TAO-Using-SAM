@@ -38,7 +38,7 @@ def main(root_path):
             ]
         )
         group_path = os.path.join(root_path, group_type)
-        for idx, case_name in enumerate(os.listdir(group_path)):
+        for idx, case_name in enumerate(sorted(os.listdir(group_path))):
             gc.collect()
             if CASE_FILTERS and case_name not in CASE_FILTERS:
                 continue
