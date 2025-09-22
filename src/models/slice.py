@@ -590,10 +590,7 @@ class Slice:
                 area_ratio,
             )
 
-        return (
-            eyes,
-            eval_dict_regular,
-        )
+        return eyes
 
     def calculate_ratio_and_overlay_image(self):
         uint8_corrected_image = self._convert_to_uint8(self.rotation_corrected_image)

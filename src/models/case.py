@@ -182,7 +182,7 @@ class Case:
             selected_slices, desc="Processing Slices", total=slides_count
         ):
             try:
-                eyes, _ = slice.process(
+                eyes = slice.process(
                     400, 20, self.pixel_spacing, show, self.group_name
                 )
                 all_eyes.extend(eyes)
