@@ -4,6 +4,7 @@ import gc
 
 import pandas as pd
 import matplotlib
+
 matplotlib.use("Agg")
 
 from models.case import Case
@@ -18,6 +19,7 @@ CASE_FILTERS = os.getenv("CASE_FILTERS", "")
 CASE_FILTERS = [case.strip() for case in CASE_FILTERS.split(",") if case.strip()]
 START_CASE = os.getenv("START_CASE", "")
 END_CASE = os.getenv("END_CASE", "")
+
 
 def main(root_path):
     group_types = [
@@ -57,40 +59,58 @@ def main(root_path):
                     continue
 
                 # Save results
+                # Left Eye
                 if best_left_eye:
                     left_eye_result_path = os.path.join(
                         RESULTS_PATH, group_type, case_name, "Left.png"
                     )
-                    best_left_eye.save_image(left_eye_result_path)
-
-                if best_right_eye:
-                    right_eye_result_path = os.path.join(
-                        RESULTS_PATH, group_type, case_name, "Right.png"
-                    )
-                    best_right_eye.save_image(right_eye_result_path)
-
-                df.loc[idx] = [
-                    case_name,
-                    best_left_eye.mm_distance if best_left_eye else "",
-                    best_right_eye.mm_distance if best_right_eye else "",
-                    best_left_eye.pixel_distance if best_left_eye else "",
-                    best_right_eye.pixel_distance if best_right_eye else "",
-                    left_eye_result_path if best_left_eye else "",
-                    right_eye_result_path if best_right_eye else "",
-                    (
+                    best_left_eye_mm_distance = best_left_eye.mm_distance
+                    best_left_eye_pixel_distance = best_left_eye.pixel_distance
+                    left_eye_ophthalmopathy = (
                         "True"
                         if best_left_eye.mm_distance < DISEASED_THRESHOLD
                         else "False"
                     )
-                    if best_left_eye
-                    else "",
-                    (
+                    best_left_eye.save_image(left_eye_result_path)
+                    best_left_eye.close()
+                    del best_left_eye
+                else:
+                    left_eye_result_path = ""
+                    best_left_eye_mm_distance = ""
+                    best_left_eye_pixel_distance = ""
+                    left_eye_ophthalmopathy = ""
+
+                # Right Eye
+                if best_right_eye:
+                    right_eye_result_path = os.path.join(
+                        RESULTS_PATH, group_type, case_name, "Right.png"
+                    )
+                    best_right_eye_mm_distance = best_right_eye.mm_distance
+                    best_right_eye_pixel_distance = best_right_eye.pixel_distance
+                    right_eye_ophthalmopathy = (
                         "True"
                         if best_right_eye.mm_distance < DISEASED_THRESHOLD
                         else "False"
                     )
-                    if best_right_eye
-                    else "",
+                    best_right_eye.save_image(right_eye_result_path)
+                    best_right_eye.close()
+                    del best_right_eye
+                else:
+                    right_eye_result_path = ""
+                    best_right_eye_mm_distance = ""
+                    best_right_eye_pixel_distance = ""
+                    right_eye_ophthalmopathy = ""
+
+                df.loc[idx] = [
+                    case_name,
+                    best_left_eye_mm_distance,
+                    best_right_eye_mm_distance,
+                    best_left_eye_pixel_distance,
+                    best_right_eye_pixel_distance,
+                    left_eye_result_path,
+                    right_eye_result_path,
+                    left_eye_ophthalmopathy,
+                    right_eye_ophthalmopathy,
                 ]
             except Exception as e:
                 logging.error(
