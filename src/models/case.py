@@ -7,6 +7,8 @@ from collections import defaultdict
 import gc
 
 from tqdm import tqdm
+import matplotlib
+matplotlib.use("Agg")
 from matplotlib import pyplot as plt
 import numpy as np
 

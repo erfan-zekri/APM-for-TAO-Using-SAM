@@ -4,7 +4,8 @@ from typing import Tuple
 import os
 import math
 
-
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import cv2
@@ -83,7 +84,6 @@ class Eye:
             self.image_data = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8).reshape(h, w, 3)
 
         plt.close(fig)
-        axs.clear()
         del fig, axs
 
     def save_image(self, file_path):
