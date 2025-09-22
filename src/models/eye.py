@@ -65,10 +65,14 @@ class Eye:
 
         # Save the figure to a buffer
         fig.canvas.draw()
-        self.image_data = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8)
-        self.image_data = self.image_data.reshape(
-            fig.canvas.get_width_height()[::-1] + (3,)
-        )
+        w, h = fig.canvas.get_width_height()
+        try:
+            # Newer Matplotlib (>=3.6): use buffer_rgba()
+            self.image_data = np.frombuffer(fig.canvas.buffer_rgba(), dtype=np.uint8).reshape(h, w, 4)[:, :, :3]
+        except AttributeError:
+            # Older Matplotlib: use tostring_rgb()
+            self.image_data = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8).reshape(h, w, 3)
+
         plt.close('all')
 
     def save_image(self, file_path):
