@@ -233,8 +233,11 @@ class Slice:
         img_height, img_width = eye_region.shape[:2]
         eyes = []
         for circle in circles[0]:
-            input_point = np.array([[circle[0], circle[1]]])
-            input_label = np.array([1])
+            x, y, r = circle
+            input_point = np.array(
+                [[x, y], [x - r, y + r], [x + r, y + r], [x - r, y - r], [x - r, y + r]]
+            )
+            input_label = np.array([1, 0, 0, 0, 0])
             masks, confidences = sam_segment_manual_point(
                 eye_region, input_point, input_label
             )
