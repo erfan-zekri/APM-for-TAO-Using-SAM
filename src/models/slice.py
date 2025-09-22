@@ -568,6 +568,9 @@ class Slice:
 
         ok, area_ratio = self._good_slice(eval_dict_regular, eval_dict_canny)
 
+        if not ok:
+            return []
+
         eye_region, circle_img, eyes = self._analyze_eye_region(
             eval_dict_regular, eval_dict_canny, img
         )
