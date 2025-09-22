@@ -195,6 +195,17 @@ class Case:
         best_left_eye = self._eye_with_most_area(all_eyes, EyeSide.LEFT)
         best_right_eye = self._eye_with_most_area(all_eyes, EyeSide.RIGHT)
 
+        for e in all_eyes:
+            if e is best_left_eye or e is best_right_eye:
+                continue
+            try:
+                e.close()
+            except Exception:
+                pass
+
+        # Optionally also free the list container
+        all_eyes = None
+
         return best_left_eye, best_right_eye
 
     def close(self):
