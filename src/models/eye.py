@@ -4,7 +4,6 @@ from typing import Tuple
 import os
 import math
 
-
 import matplotlib.pyplot as plt
 import numpy as np
 import cv2
@@ -17,9 +16,11 @@ class FarLowPointSide(Enum):
     ON_THE_LINE = 0
     BELOW = 1
 
+
 class EyeSide(Enum):
     LEFT = 1
     RIGHT = 2
+
 
 class Eye:
     def __init__(self, circle, masks, confidences, eye_side: EyeSide) -> None:
@@ -31,8 +32,17 @@ class Eye:
         self.mask, self.is_circle = self._best_mask(masks)
         self.mask_area = self.mask.sum()
         self.far_low_point = self._far_low_point()
+
         self.pixel_distance = None
-        self.mm_distance = None
+        self.mm_distance: float
+        self.image_data = None
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            # never let __del__ raise, or GC will skip cleanup
+            pass
 
     def _best_mask(self, masks) -> Tuple[np.ndarray, bool]:
         for mask in masks:
@@ -65,11 +75,22 @@ class Eye:
 
         # Save the figure to a buffer
         fig.canvas.draw()
-        self.image_data = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8)
-        self.image_data = self.image_data.reshape(
-            fig.canvas.get_width_height()[::-1] + (3,)
-        )
-        plt.close('all')
+        w, h = fig.canvas.get_width_height()
+        try:
+            # Newer Matplotlib (>=3.6): use buffer_rgba()
+            buf = np.frombuffer(fig.canvas.buffer_rgba(), dtype=np.uint8).reshape(
+                h, w, 4
+            )
+            self.image_data = buf[:, :, :3].copy()
+        except AttributeError:
+            # Older Matplotlib: use tostring_rgb()
+            buf = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8).reshape(
+                h, w, 3
+            )
+            self.image_data = buf.copy()
+
+        plt.close(fig)
+        del fig, axs, buf
 
     def save_image(self, file_path):
         # Create directory if it does not exist
@@ -77,8 +98,12 @@ class Eye:
         if directory and not os.path.exists(directory):
             os.makedirs(directory, exist_ok=True)
 
+        if self.image_data is None:
+            logging.warning("No image_data to save.")
+            return
+
         # Save the current figure to a file
-        img = cv2.cvtColor(self.image_data, cv2.COLOR_BGR2RGB)
+        img = cv2.cvtColor(self.image_data, cv2.COLOR_RGB2BGR)
         cv2.imwrite(file_path, img)
         logging.info(f"Image saved to {file_path}")
 
@@ -190,3 +215,16 @@ class Eye:
             if value < 0
             else FarLowPointSide.ON_THE_LINE
         )
+
+    def close(self):
+        """Release large arrays and references to help GC."""
+        self.circle = None
+        self.confidences = None
+        self.eye_side = None
+        self.title = None
+        self.mask = None
+        self.mask_area = None
+        self.far_low_point = None
+        self.pixel_distance = None
+        self.mm_distance = None
+        self.image_data = None

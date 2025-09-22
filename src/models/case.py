@@ -4,6 +4,7 @@ import logging
 from glob import glob
 from pathlib import Path
 from collections import defaultdict
+import gc
 
 from tqdm import tqdm
 from matplotlib import pyplot as plt
@@ -24,6 +25,13 @@ class Case:
         self.group_name = Path(self.all_slices_path[0]).parts[-3]
         self.slices: list[Slice] = self._load_all_slices()
         self.pixel_spacing = self._get_pixel_spacing()
+
+    def __del__(self):
+        # Best-effort cleanup on garbage collection. Avoid raising exceptions here.
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def _get_all_image_paths(self):
         all_paths = glob(f"{self.path}/**/*.dcm", recursive=True)
@@ -97,14 +105,14 @@ class Case:
                 bad_count = 0
             else:
                 bad_count += 1
-                if bad_count == 1:  
+                if bad_count == 1:
                     # tolerate the first bad slice
                     if current_length == 0:
                         # don’t let the first slice of the streak be bad
                         bad_count = 0
                     else:
                         current_length += 1
-                else:  
+                else:
                     # 2nd bad slice → streak ends
                     if current_length > max_length:
                         max_length = current_length
@@ -187,4 +195,53 @@ class Case:
         best_left_eye = self._eye_with_most_area(all_eyes, EyeSide.LEFT)
         best_right_eye = self._eye_with_most_area(all_eyes, EyeSide.RIGHT)
 
+        for e in all_eyes:
+            if e is best_left_eye or e is best_right_eye:
+                continue
+            try:
+                e.close()
+            except Exception:
+                pass
+
+        # Optionally also free the list container
+        all_eyes = None
+
         return best_left_eye, best_right_eye
+
+    def close(self):
+        """Explicit cleanup: close contained Slice objects and remove large references."""
+        try:
+            # If Slice has a close method, call it; otherwise attempt best-effort cleanup.
+            for s in getattr(self, "slices", []) or []:
+                try:
+                    if hasattr(s, "close") and callable(s.close):
+                        s.close()
+                    else:
+                        # drop references on common large attributes if present
+                        for attr in (
+                            "dc",
+                            "img_view",
+                            "overlay_image",
+                            "rotation_corrected_image",
+                        ):
+                            if hasattr(s, attr):
+                                try:
+                                    setattr(s, attr, None)
+                                except Exception:
+                                    pass
+                except Exception:
+                    # isolate one failing slice from affecting others
+                    pass
+
+            # Clear container references
+            self.slices = None
+            self.all_slices_path = None
+            self.pixel_spacing = None
+            self.group_name = None
+            self.path = None
+        finally:
+            # Hint to GC (optional)
+            try:
+                gc.collect()
+            except Exception:
+                pass

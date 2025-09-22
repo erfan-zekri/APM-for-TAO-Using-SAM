@@ -1,13 +1,30 @@
 import logging
 import os
 import gc
+import tracemalloc
+import psutil
 
 import pandas as pd
-
 from models.case import Case
 from logs.loggging_format import set_logging_format
 
+import matplotlib
+
+matplotlib.use("Agg")
+
+
 set_logging_format()
+tracemalloc.start()
+proc = psutil.Process(os.getpid())
+
+
+def mem_snapshot(note=""):
+    current, peak = tracemalloc.get_traced_memory()
+    print(
+        f"{note} tracemalloc current={current / 1024 / 1024:.2f}MB peak={peak / 1024 / 1024:.2f}MB rss={proc.memory_info().rss / 1024 / 1024:.2f}MB"
+    )
+    gc.collect()
+
 
 DISEASED_THRESHOLD = int(os.getenv("DISEASED_THRESHOLD", "5"))
 RESULTS_PATH = os.getenv("RESULTS_PATH", "results")
@@ -17,12 +34,13 @@ CASE_FILTERS = [case.strip() for case in CASE_FILTERS.split(",") if case.strip()
 START_CASE = os.getenv("START_CASE", "")
 END_CASE = os.getenv("END_CASE", "")
 
+
 def main(root_path):
     group_types = [
         d for d in os.listdir(root_path) if os.path.isdir(os.path.join(root_path, d))
     ]
     start = not bool(START_CASE)
-
+    mem_snapshot("start")
     for group_type in group_types:
         df = pd.DataFrame(
             columns=[
@@ -39,7 +57,6 @@ def main(root_path):
         )
         group_path = os.path.join(root_path, group_type)
         for idx, case_name in enumerate(sorted(os.listdir(group_path))):
-            gc.collect()
             if CASE_FILTERS and case_name not in CASE_FILTERS:
                 continue
             if case_name == START_CASE:
@@ -50,51 +67,76 @@ def main(root_path):
                 continue
             case_path = os.path.join(group_path, case_name)
             case = Case(case_path)
+            mem_snapshot("after case construction")
             try:
                 best_left_eye, best_right_eye = case.process(show=False)
                 if not SAVE_RESULTS:
                     continue
-
+                mem_snapshot("after processing slices")
                 # Save results
+                # Left Eye
                 if best_left_eye:
                     left_eye_result_path = os.path.join(
                         RESULTS_PATH, group_type, case_name, "Left.png"
                     )
-                    best_left_eye.save_image(left_eye_result_path)
-
-                if best_right_eye:
-                    right_eye_result_path = os.path.join(
-                        RESULTS_PATH, group_type, case_name, "Right.png"
-                    )
-                    best_right_eye.save_image(right_eye_result_path)
-
-                df.loc[idx] = [
-                    case_name,
-                    best_left_eye.mm_distance if best_left_eye else "",
-                    best_right_eye.mm_distance if best_right_eye else "",
-                    best_left_eye.pixel_distance if best_left_eye else "",
-                    best_right_eye.pixel_distance if best_right_eye else "",
-                    left_eye_result_path if best_left_eye else "",
-                    right_eye_result_path if best_right_eye else "",
-                    (
+                    best_left_eye_mm_distance = best_left_eye.mm_distance
+                    best_left_eye_pixel_distance = best_left_eye.pixel_distance
+                    left_eye_ophthalmopathy = (
                         "True"
                         if best_left_eye.mm_distance < DISEASED_THRESHOLD
                         else "False"
                     )
-                    if best_left_eye
-                    else "",
-                    (
+                    best_left_eye.save_image(left_eye_result_path)
+                    best_left_eye.close()
+                    del best_left_eye
+                else:
+                    left_eye_result_path = ""
+                    best_left_eye_mm_distance = ""
+                    best_left_eye_pixel_distance = ""
+                    left_eye_ophthalmopathy = ""
+
+                # Right Eye
+                if best_right_eye:
+                    right_eye_result_path = os.path.join(
+                        RESULTS_PATH, group_type, case_name, "Right.png"
+                    )
+                    best_right_eye_mm_distance = best_right_eye.mm_distance
+                    best_right_eye_pixel_distance = best_right_eye.pixel_distance
+                    right_eye_ophthalmopathy = (
                         "True"
                         if best_right_eye.mm_distance < DISEASED_THRESHOLD
                         else "False"
                     )
-                    if best_right_eye
-                    else "",
+                    best_right_eye.save_image(right_eye_result_path)
+                    best_right_eye.close()
+                    del best_right_eye
+                else:
+                    right_eye_result_path = ""
+                    best_right_eye_mm_distance = ""
+                    best_right_eye_pixel_distance = ""
+                    right_eye_ophthalmopathy = ""
+
+                mem_snapshot("after cleanup")
+
+                df.loc[idx] = [
+                    case_name,
+                    best_left_eye_mm_distance,
+                    best_right_eye_mm_distance,
+                    best_left_eye_pixel_distance,
+                    best_right_eye_pixel_distance,
+                    left_eye_result_path,
+                    right_eye_result_path,
+                    left_eye_ophthalmopathy,
+                    right_eye_ophthalmopathy,
                 ]
             except Exception as e:
                 logging.error(
                     f"Error processing case {case_name} in group {group_type}: {e}"
                 )
+            finally:
+                case.close()
+                case = None
+                gc.collect()
 
             if SAVE_RESULTS and not df.empty:
                 os.makedirs(RESULTS_PATH, exist_ok=True)
