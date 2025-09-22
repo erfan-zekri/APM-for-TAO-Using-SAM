@@ -78,17 +78,19 @@ class Eye:
         w, h = fig.canvas.get_width_height()
         try:
             # Newer Matplotlib (>=3.6): use buffer_rgba()
-            self.image_data = np.frombuffer(
-                fig.canvas.buffer_rgba(), dtype=np.uint8
-            ).reshape(h, w, 4)[:, :, :3]
+            buf = np.frombuffer(fig.canvas.buffer_rgba(), dtype=np.uint8).reshape(
+                h, w, 4
+            )
+            self.image_data = buf[:, :, :3].copy()
         except AttributeError:
             # Older Matplotlib: use tostring_rgb()
-            self.image_data = np.frombuffer(
-                fig.canvas.tostring_rgb(), dtype=np.uint8
-            ).reshape(h, w, 3)
+            buf = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8).reshape(
+                h, w, 3
+            )
+            self.image_data = buf.copy()
 
         plt.close(fig)
-        del fig, axs
+        del fig, axs, buf
 
     def save_image(self, file_path):
         # Create directory if it does not exist
@@ -96,8 +98,12 @@ class Eye:
         if directory and not os.path.exists(directory):
             os.makedirs(directory, exist_ok=True)
 
+        if self.image_data is None:
+            logging.warning("No image_data to save.")
+            return
+
         # Save the current figure to a file
-        img = cv2.cvtColor(self.image_data, cv2.COLOR_BGR2RGB)
+        img = cv2.cvtColor(self.image_data, cv2.COLOR_RGB2BGR)
         cv2.imwrite(file_path, img)
         logging.info(f"Image saved to {file_path}")
 
