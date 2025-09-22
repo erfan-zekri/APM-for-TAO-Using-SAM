@@ -1,16 +1,30 @@
 import logging
 import os
 import gc
+import tracemalloc
+import psutil
 
 import pandas as pd
+from models.case import Case
+from logs.loggging_format import set_logging_format
+
 import matplotlib
 
 matplotlib.use("Agg")
 
-from models.case import Case
-from logs.loggging_format import set_logging_format
 
 set_logging_format()
+tracemalloc.start()
+proc = psutil.Process(os.getpid())
+
+
+def mem_snapshot(note=""):
+    current, peak = tracemalloc.get_traced_memory()
+    print(
+        f"{note} tracemalloc current={current / 1024 / 1024:.2f}MB peak={peak / 1024 / 1024:.2f}MB rss={proc.memory_info().rss / 1024 / 1024:.2f}MB"
+    )
+    gc.collect()
+
 
 DISEASED_THRESHOLD = int(os.getenv("DISEASED_THRESHOLD", "5"))
 RESULTS_PATH = os.getenv("RESULTS_PATH", "results")
@@ -26,7 +40,7 @@ def main(root_path):
         d for d in os.listdir(root_path) if os.path.isdir(os.path.join(root_path, d))
     ]
     start = not bool(START_CASE)
-
+    mem_snapshot("start")
     for group_type in group_types:
         df = pd.DataFrame(
             columns=[
@@ -53,11 +67,12 @@ def main(root_path):
                 continue
             case_path = os.path.join(group_path, case_name)
             case = Case(case_path)
+            mem_snapshot("after case construction")
             try:
                 best_left_eye, best_right_eye = case.process(show=False)
                 if not SAVE_RESULTS:
                     continue
-
+                mem_snapshot("after processing slices")
                 # Save results
                 # Left Eye
                 if best_left_eye:
@@ -100,6 +115,8 @@ def main(root_path):
                     best_right_eye_mm_distance = ""
                     best_right_eye_pixel_distance = ""
                     right_eye_ophthalmopathy = ""
+
+                mem_snapshot("after cleanup")
 
                 df.loc[idx] = [
                     case_name,
