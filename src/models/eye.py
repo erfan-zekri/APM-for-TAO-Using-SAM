@@ -31,8 +31,17 @@ class Eye:
         self.mask, self.is_circle = self._best_mask(masks)
         self.mask_area = self.mask.sum()
         self.far_low_point = self._far_low_point()
+        
         self.pixel_distance = None
         self.mm_distance = None
+        self.image_data = None
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            # never let __del__ raise, or GC will skip cleanup
+            pass
 
     def _best_mask(self, masks) -> Tuple[np.ndarray, bool]:
         for mask in masks:
@@ -73,7 +82,9 @@ class Eye:
             # Older Matplotlib: use tostring_rgb()
             self.image_data = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8).reshape(h, w, 3)
 
-        plt.close('all')
+        plt.close(fig)
+        axs.clear()
+        del fig, axs
 
     def save_image(self, file_path):
         # Create directory if it does not exist
@@ -194,3 +205,16 @@ class Eye:
             if value < 0
             else FarLowPointSide.ON_THE_LINE
         )
+    
+    def close(self):
+        """Release large arrays and references to help GC."""
+        self.circle = None
+        self.confidences = None
+        self.eye_side = None
+        self.title = None
+        self.mask = None
+        self.mask_area = None
+        self.far_low_point = None
+        self.pixel_distance = None
+        self.mm_distance = None
+        self.image_data = None
