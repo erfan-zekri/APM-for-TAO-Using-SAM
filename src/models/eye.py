@@ -16,9 +16,11 @@ class FarLowPointSide(Enum):
     ON_THE_LINE = 0
     BELOW = 1
 
+
 class EyeSide(Enum):
     LEFT = 1
     RIGHT = 2
+
 
 class Eye:
     def __init__(self, circle, masks, confidences, eye_side: EyeSide) -> None:
@@ -30,9 +32,9 @@ class Eye:
         self.mask, self.is_circle = self._best_mask(masks)
         self.mask_area = self.mask.sum()
         self.far_low_point = self._far_low_point()
-        
+
         self.pixel_distance = None
-        self.mm_distance = None
+        self.mm_distance: float
         self.image_data = None
 
     def __del__(self):
@@ -76,10 +78,14 @@ class Eye:
         w, h = fig.canvas.get_width_height()
         try:
             # Newer Matplotlib (>=3.6): use buffer_rgba()
-            self.image_data = np.frombuffer(fig.canvas.buffer_rgba(), dtype=np.uint8).reshape(h, w, 4)[:, :, :3]
+            self.image_data = np.frombuffer(
+                fig.canvas.buffer_rgba(), dtype=np.uint8
+            ).reshape(h, w, 4)[:, :, :3]
         except AttributeError:
             # Older Matplotlib: use tostring_rgb()
-            self.image_data = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8).reshape(h, w, 3)
+            self.image_data = np.frombuffer(
+                fig.canvas.tostring_rgb(), dtype=np.uint8
+            ).reshape(h, w, 3)
 
         plt.close(fig)
         del fig, axs
@@ -203,7 +209,7 @@ class Eye:
             if value < 0
             else FarLowPointSide.ON_THE_LINE
         )
-    
+
     def close(self):
         """Release large arrays and references to help GC."""
         self.circle = None
