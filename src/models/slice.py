@@ -5,8 +5,6 @@ import os
 import gc
 
 import cv2
-import matplotlib
-matplotlib.use("Agg")
 from matplotlib import pyplot as plt
 import SimpleITK as sitk
 import pydicom as dcm

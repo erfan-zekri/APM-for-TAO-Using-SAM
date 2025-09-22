@@ -3,6 +3,8 @@ import os
 import gc
 
 import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
 
 from models.case import Case
 from logs.loggging_format import set_logging_format
