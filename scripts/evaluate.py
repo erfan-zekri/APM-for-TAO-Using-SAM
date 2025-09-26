@@ -40,7 +40,7 @@ def error_indexes(y_true, y_pred):
     return fn_idx, fp_idx
 
 
-def evaluate_eye(y_true, y_pred):
+def evaluate_eye_classification(y_true, y_pred):
     """Evaluate one eye and print detailed metrics."""
     mask = [(a is not None) and (b is not None) for a, b in zip(y_true, y_pred)]
     y_true_clean = y_true[mask].astype(bool)
@@ -80,11 +80,11 @@ def evaluate(predicted_path: Path, ground_truth_path: Path):
 
     # Right eye
     print("Right Eye Evaluation:")
-    evaluate_eye(gt_right_eye, pred_right_eye)
+    evaluate_eye_classification(gt_right_eye, pred_right_eye)
 
     # Left eye
     print("\nLeft Eye Evaluation:")
-    evaluate_eye(gt_left_eye, pred_left_eye)
+    evaluate_eye_classification(gt_left_eye, pred_left_eye)
 
 
 def print_reports(no_values, fn_idx, fp_idx, df):
@@ -125,13 +125,13 @@ def evaluate_all(
     # Right eye
     print("Right Eye:")
     print("Evaluation (Diseased and Healthy):")
-    no_values, (fn_idx, fp_idx) = evaluate_eye(all_gt_right_eye, all_pred_right_eye)
+    no_values, (fn_idx, fp_idx) = evaluate_eye_classification(all_gt_right_eye, all_pred_right_eye)
     print_reports(no_values, fn_idx, fp_idx, all_pred_df)
 
     # Left eye
     print("Left Eye:")
     print("Evaluation (Diseased & Healthy):")
-    no_values, (fn_idx, fp_idx) = evaluate_eye(all_gt_left_eye, all_pred_left_eye)
+    no_values, (fn_idx, fp_idx) = evaluate_eye_classification(all_gt_left_eye, all_pred_left_eye)
     print_reports(no_values, fn_idx, fp_idx, all_pred_df)
 
 
