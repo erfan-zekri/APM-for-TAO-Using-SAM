@@ -31,7 +31,7 @@ def normalize_to_bool(df: pd.Series) -> pd.Series:
 
 def evaluate_eye(y_true, y_pred):
     """Evaluate one eye and print detailed metrics."""
-    mask = (y_true is not None) & (y_pred is not None)
+    mask = [(a is not None) and (b is not None) for a, b in zip(y_true, y_pred)]
     y_true_clean = y_true[mask].astype(bool)
     y_pred_clean = y_pred[mask].astype(bool)
 
@@ -48,6 +48,8 @@ def evaluate_eye(y_true, y_pred):
     print(f"  F1 Score : {f1:.4f}")
     print("  Confusion Matrix:")
     print(f"    TP={tp}, TN={tn}, FP={fp}, FN={fn}")
+
+    return mask
 
 
 def evaluate(predicted_path: Path, ground_truth_path: Path):
@@ -90,46 +92,33 @@ def evaluate_all(
         print(f"❌ Error reading files: {e}")
         sys.exit(1)
 
-    diseased_pred_right_eye = normalize_to_bool(
-        diseased_pred_df.loc[:, "Right Eye Ophthalmopathy"]
-    )
-    diseased_gt_right_eye = normalize_to_bool(diseased_gt_df.loc[:, "R proptosis"])
-    healthy_pred_right_eye = normalize_to_bool(
-        healthy_pred_df.loc[:, "Right Eye Ophthalmopathy"]
-    )
-    healthy_gt_right_eye = normalize_to_bool(healthy_gt_df.loc[:, "R proptosis"])
+    all_pred_df = pd.concat([diseased_pred_df, healthy_pred_df], ignore_index=True)
+    all_gt_df = pd.concat([diseased_gt_df, healthy_gt_df], ignore_index=True)
 
-    diseased_pred_left_eye = normalize_to_bool(
-        diseased_pred_df.loc[:, "Left Eye Ophthalmopathy"]
+    all_pred_right_eye = normalize_to_bool(
+        all_pred_df.loc[:, "Right Eye Ophthalmopathy"]
     )
-    diseased_gt_left_eye = normalize_to_bool(diseased_gt_df.loc[:, "L proptosis"])
-    healthy_pred_left_eye = normalize_to_bool(
-        healthy_pred_df.loc[:, "Left Eye Ophthalmopathy"]
-    )
-    healthy_gt_left_eye = normalize_to_bool(healthy_gt_df.loc[:, "L proptosis"])
-
-    # Combine Healthy and Diseased
-    pred_left_eye = pd.concat(
-        [diseased_pred_left_eye, healthy_pred_left_eye], ignore_index=True
-    )
-    gt_left_eye = pd.concat(
-        [diseased_gt_left_eye, healthy_gt_left_eye], ignore_index=True
-    )
-
-    pred_right_eye = pd.concat(
-        [diseased_pred_right_eye, healthy_pred_right_eye], ignore_index=True
-    )
-    gt_right_eye = pd.concat(
-        [diseased_gt_right_eye, healthy_gt_right_eye], ignore_index=True
-    )
+    all_gt_right_eye = normalize_to_bool(all_gt_df.loc[:, "R proptosis"])
+    all_pred_left_eye = normalize_to_bool(all_pred_df.loc[:, "Left Eye Ophthalmopathy"])
+    all_gt_left_eye = normalize_to_bool(all_gt_df.loc[:, "L proptosis"])
 
     # Right eye
     print("Right Eye Evaluation (Diseased and Healthy):")
-    evaluate_eye(gt_right_eye, pred_left_eye)
+    no_values = evaluate_eye(all_gt_right_eye, all_pred_right_eye)
+    print("Right Eye No values:")
+    for i, value in enumerate(no_values):
+        if value:
+            continue
+        print(all_pred_df.iloc[i]["Case"])
 
     # Left eye
-    print("Left Eye Evaluation (Diseased & Healthy)")
-    evaluate_eye(gt_left_eye, pred_left_eye)
+    print("Left Eye Evaluation (Diseased & Healthy):")
+    no_values = evaluate_eye(all_gt_left_eye, all_pred_left_eye)
+    print("Left Eye No values:")
+    for i, value in enumerate(no_values):
+        if value:
+            continue
+        print(all_pred_df.iloc[i]["Case"])
 
 
 if __name__ == "__main__":
