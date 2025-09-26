@@ -32,10 +32,12 @@ def normalize_to_bool(df: pd.Series) -> pd.Series:
     return df.map(convert_value)
 
 
-def error_indexes(y_true, y_pred):
+def error_indexes(y_true, y_pred, mask):
     fp_idx = []
     fn_idx = []
     for i, (t, p) in enumerate(zip(y_true, y_pred)):
+        if not mask[i]:
+            continue
         if t and not p:  # False Negative
             fn_idx.append(i)
         elif not t and p:  # False Positive
@@ -80,7 +82,7 @@ def evaluate_eye_classification(y_true, y_pred):
     print("  Confusion Matrix:")
     print(f"    TP={tp}, TN={tn}, FP={fp}, FN={fn}")
 
-    return mask, error_indexes(y_true_clean, y_pred_clean)
+    return mask, error_indexes(y_true, y_pred, mask)
 
 
 def evaluate(predicted_path: Path, ground_truth_path: Path):
