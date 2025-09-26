@@ -31,7 +31,7 @@ def normalize_to_bool(df: pd.Series) -> pd.Series:
 
 def evaluate_eye(y_true, y_pred):
     """Evaluate one eye and print detailed metrics."""
-    mask = (y_true != None) & (y_pred != None)
+    mask = (y_true is not None) & (y_pred is not None)
     y_true_clean = y_true[mask].astype(bool)
     y_pred_clean = y_pred[mask].astype(bool)
 
@@ -73,7 +73,13 @@ def evaluate(predicted_path: Path, ground_truth_path: Path):
     print("\nLeft Eye Evaluation:")
     evaluate_eye(gt_left_eye, pred_left_eye)
 
-def evaluate_all(diseased_predicted_path: Path, diseased_ground_truth_path: Path, healthy_predicted_path: Path, healthy_ground_truth_path: Path):
+
+def evaluate_all(
+    diseased_predicted_path: Path,
+    diseased_ground_truth_path: Path,
+    healthy_predicted_path: Path,
+    healthy_ground_truth_path: Path,
+):
     # Load files
     try:
         diseased_pred_df = pd.read_csv(diseased_predicted_path)
@@ -83,23 +89,39 @@ def evaluate_all(diseased_predicted_path: Path, diseased_ground_truth_path: Path
     except Exception as e:
         print(f"❌ Error reading files: {e}")
         sys.exit(1)
-    
-    diseased_pred_right_eye = normalize_to_bool(diseased_pred_df.loc[:, "Right Eye Ophthalmopathy"])
+
+    diseased_pred_right_eye = normalize_to_bool(
+        diseased_pred_df.loc[:, "Right Eye Ophthalmopathy"]
+    )
     diseased_gt_right_eye = normalize_to_bool(diseased_gt_df.loc[:, "R proptosis"])
-    healthy_pred_right_eye = normalize_to_bool(healthy_pred_df.loc[:, "Right Eye Ophthalmopathy"])
+    healthy_pred_right_eye = normalize_to_bool(
+        healthy_pred_df.loc[:, "Right Eye Ophthalmopathy"]
+    )
     healthy_gt_right_eye = normalize_to_bool(healthy_gt_df.loc[:, "R proptosis"])
 
-    diseased_pred_left_eye = normalize_to_bool(diseased_pred_df.loc[:, "Left Eye Ophthalmopathy"])
+    diseased_pred_left_eye = normalize_to_bool(
+        diseased_pred_df.loc[:, "Left Eye Ophthalmopathy"]
+    )
     diseased_gt_left_eye = normalize_to_bool(diseased_gt_df.loc[:, "L proptosis"])
-    healthy_pred_left_eye = normalize_to_bool(healthy_pred_df.loc[:, "Left Eye Ophthalmopathy"])
+    healthy_pred_left_eye = normalize_to_bool(
+        healthy_pred_df.loc[:, "Left Eye Ophthalmopathy"]
+    )
     healthy_gt_left_eye = normalize_to_bool(healthy_gt_df.loc[:, "L proptosis"])
 
     # Combine Healthy and Diseased
-    pred_left_eye = pd.concat([diseased_pred_left_eye, healthy_pred_left_eye], ignore_index=True)
-    gt_left_eye = pd.concat([diseased_gt_left_eye, healthy_gt_left_eye], ignore_index= True)
-    
-    pred_right_eye = pd.concat([diseased_pred_right_eye, healthy_pred_right_eye], ignore_index=True)
-    gt_right_eye = pd.concat([diseased_gt_right_eye, healthy_gt_right_eye], ignore_index=True)
+    pred_left_eye = pd.concat(
+        [diseased_pred_left_eye, healthy_pred_left_eye], ignore_index=True
+    )
+    gt_left_eye = pd.concat(
+        [diseased_gt_left_eye, healthy_gt_left_eye], ignore_index=True
+    )
+
+    pred_right_eye = pd.concat(
+        [diseased_pred_right_eye, healthy_pred_right_eye], ignore_index=True
+    )
+    gt_right_eye = pd.concat(
+        [diseased_gt_right_eye, healthy_gt_right_eye], ignore_index=True
+    )
 
     # Right eye
     print("Right Eye Evaluation (Diseased and Healthy):")
@@ -124,12 +146,19 @@ if __name__ == "__main__":
         "predicted_file_path2", type=Path, help="Path to the second predicted file"
     )
     parser.add_argument(
-        "ground_truth_file_path2", type=Path, help="Path to the second ground truth file"
+        "ground_truth_file_path2",
+        type=Path,
+        help="Path to the second ground truth file",
     )
 
     args = parser.parse_args()
-    
+
     if len(sys.argv) == 3:
         evaluate(args.predicted_file_path1, args.ground_truth_file_path1)
     elif len(sys.argv) == 5:
-        evaluate_all(args.predicted_file_path1, args.ground_truth_file_path1, args.predicted_file_path2, args.ground_truth_file_path2)
+        evaluate_all(
+            args.predicted_file_path1,
+            args.ground_truth_file_path1,
+            args.predicted_file_path2,
+            args.ground_truth_file_path2,
+        )
