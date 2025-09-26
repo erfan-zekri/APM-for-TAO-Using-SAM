@@ -3,8 +3,11 @@ from pathlib import Path
 import sys
 
 import pandas as pd
+import numpy as np
 from sklearn.metrics import (
     accuracy_score,
+    mean_absolute_error,
+    mean_squared_error,
     precision_score,
     recall_score,
     f1_score,
@@ -38,6 +41,23 @@ def error_indexes(y_true, y_pred):
         elif not t and p:  # False Positive
             fp_idx.append(i)
     return fn_idx, fp_idx
+
+
+def evaluate_eye_regression(y_true, y_pred):
+    mask = [(not np.isnan(a)) and (not np.isnan(b)) for a, b in zip(y_true, y_pred)]
+    y_true_clean = y_true[mask]
+    y_pred_clean = y_pred[mask]
+
+    # MAE
+    mae = mean_absolute_error(y_true_clean, y_pred_clean)
+
+    # MSE
+    mse = mean_squared_error(y_true_clean, y_pred_clean)
+
+    # RMSE
+    rmse = np.sqrt(mse)
+
+    return mae, mse, rmse
 
 
 def evaluate_eye_classification(y_true, y_pred):
@@ -87,13 +107,18 @@ def evaluate(predicted_path: Path, ground_truth_path: Path):
     evaluate_eye_classification(gt_left_eye, pred_left_eye)
 
 
-def print_reports(no_values, fn_idx, fp_idx, df):
+def print_reports(no_values, fn_idx, fp_idx, df, mae, mse, rmse):
     print("No values:")
     print([df.iloc[i]["Case"] for i, v in enumerate(no_values) if not v])
     print("False Negatives:")
     print([df.iloc[i]["Case"] for i in fn_idx])
     print("False Positives:")
     print([df.iloc[i]["Case"] for i in fp_idx])
+    print("Regression Metrics:")
+    print(f"  MAE : {mae:.4f}")
+    print(f"  MSE : {mse:.4f}")
+    print(f"  RMSE: {rmse:.4f}")
+    print("\n")
 
 
 def evaluate_all(
@@ -125,14 +150,24 @@ def evaluate_all(
     # Right eye
     print("Right Eye:")
     print("Evaluation (Diseased and Healthy):")
-    no_values, (fn_idx, fp_idx) = evaluate_eye_classification(all_gt_right_eye, all_pred_right_eye)
-    print_reports(no_values, fn_idx, fp_idx, all_pred_df)
+    no_values, (fn_idx, fp_idx) = evaluate_eye_classification(
+        all_gt_right_eye, all_pred_right_eye
+    )
+    mae, mse, rmse = evaluate_eye_regression(
+        all_gt_df.loc[:, "R mm distance"], all_pred_df.loc[:, "Right Eye mm Distance"]
+    )
+    print_reports(no_values, fn_idx, fp_idx, all_pred_df, mae, mse, rmse)
 
     # Left eye
     print("Left Eye:")
     print("Evaluation (Diseased & Healthy):")
-    no_values, (fn_idx, fp_idx) = evaluate_eye_classification(all_gt_left_eye, all_pred_left_eye)
-    print_reports(no_values, fn_idx, fp_idx, all_pred_df)
+    no_values, (fn_idx, fp_idx) = evaluate_eye_classification(
+        all_gt_left_eye, all_pred_left_eye
+    )
+    mae, mse, rmse = evaluate_eye_regression(
+        all_gt_df.loc[:, "L mm distance"], all_pred_df.loc[:, "Left Eye mm Distance"]
+    )
+    print_reports(no_values, fn_idx, fp_idx, all_pred_df, mae, mse, rmse)
 
 
 if __name__ == "__main__":
