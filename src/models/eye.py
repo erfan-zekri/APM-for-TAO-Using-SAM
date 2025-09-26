@@ -45,6 +45,9 @@ class Eye:
             pass
 
     def _best_mask(self, masks) -> Tuple[np.ndarray, bool]:
+        is_circle, _ = check_is_circle(masks[0], threshold=0.8)
+        return masks[0], is_circle
+
         for mask in masks:
             is_circle, _ = check_is_circle(mask, threshold=0.8)
             if is_circle:

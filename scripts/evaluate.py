@@ -29,9 +29,20 @@ def normalize_to_bool(df: pd.Series) -> pd.Series:
     return df.map(convert_value)
 
 
+def error_indexes(y_true, y_pred):
+    fp_idx = []
+    fn_idx = []
+    for i, (t, p) in enumerate(zip(y_true, y_pred)):
+        if t and not p:  # False Negative
+            fn_idx.append(i)
+        elif not t and p:  # False Positive
+            fp_idx.append(i)
+    return fn_idx, fp_idx
+
+
 def evaluate_eye(y_true, y_pred):
     """Evaluate one eye and print detailed metrics."""
-    mask = (y_true != None) & (y_pred != None)
+    mask = [(a is not None) and (b is not None) for a, b in zip(y_true, y_pred)]
     y_true_clean = y_true[mask].astype(bool)
     y_pred_clean = y_pred[mask].astype(bool)
 
@@ -48,6 +59,8 @@ def evaluate_eye(y_true, y_pred):
     print(f"  F1 Score : {f1:.4f}")
     print("  Confusion Matrix:")
     print(f"    TP={tp}, TN={tn}, FP={fp}, FN={fn}")
+
+    return mask, error_indexes(y_true_clean, y_pred_clean)
 
 
 def evaluate(predicted_path: Path, ground_truth_path: Path):
@@ -73,7 +86,22 @@ def evaluate(predicted_path: Path, ground_truth_path: Path):
     print("\nLeft Eye Evaluation:")
     evaluate_eye(gt_left_eye, pred_left_eye)
 
-def evaluate_all(diseased_predicted_path: Path, diseased_ground_truth_path: Path, healthy_predicted_path: Path, healthy_ground_truth_path: Path):
+
+def print_reports(no_values, fn_idx, fp_idx, df):
+    print("No values:")
+    print([df.iloc[i]["Case"] for i, v in enumerate(no_values) if not v])
+    print("False Negatives:")
+    print([df.iloc[i]["Case"] for i in fn_idx])
+    print("False Positives:")
+    print([df.iloc[i]["Case"] for i in fp_idx])
+
+
+def evaluate_all(
+    diseased_predicted_path: Path,
+    diseased_ground_truth_path: Path,
+    healthy_predicted_path: Path,
+    healthy_ground_truth_path: Path,
+):
     # Load files
     try:
         diseased_pred_df = pd.read_csv(diseased_predicted_path)
@@ -83,31 +111,28 @@ def evaluate_all(diseased_predicted_path: Path, diseased_ground_truth_path: Path
     except Exception as e:
         print(f"❌ Error reading files: {e}")
         sys.exit(1)
-    
-    diseased_pred_right_eye = normalize_to_bool(diseased_pred_df.loc[:, "Right Eye Ophthalmopathy"])
-    diseased_gt_right_eye = normalize_to_bool(diseased_gt_df.loc[:, "R proptosis"])
-    healthy_pred_right_eye = normalize_to_bool(healthy_pred_df.loc[:, "Right Eye Ophthalmopathy"])
-    healthy_gt_right_eye = normalize_to_bool(healthy_gt_df.loc[:, "R proptosis"])
 
-    diseased_pred_left_eye = normalize_to_bool(diseased_pred_df.loc[:, "Left Eye Ophthalmopathy"])
-    diseased_gt_left_eye = normalize_to_bool(diseased_gt_df.loc[:, "L proptosis"])
-    healthy_pred_left_eye = normalize_to_bool(healthy_pred_df.loc[:, "Left Eye Ophthalmopathy"])
-    healthy_gt_left_eye = normalize_to_bool(healthy_gt_df.loc[:, "L proptosis"])
+    all_pred_df = pd.concat([diseased_pred_df, healthy_pred_df], ignore_index=True)
+    all_gt_df = pd.concat([diseased_gt_df, healthy_gt_df], ignore_index=True)
 
-    # Combine Healthy and Diseased
-    pred_left_eye = pd.concat([diseased_pred_left_eye, healthy_pred_left_eye], ignore_index=True)
-    gt_left_eye = pd.concat([diseased_gt_left_eye, healthy_gt_left_eye], ignore_index= True)
-    
-    pred_right_eye = pd.concat([diseased_pred_right_eye, healthy_pred_right_eye], ignore_index=True)
-    gt_right_eye = pd.concat([diseased_gt_right_eye, healthy_gt_right_eye], ignore_index=True)
+    all_pred_right_eye = normalize_to_bool(
+        all_pred_df.loc[:, "Right Eye Ophthalmopathy"]
+    )
+    all_gt_right_eye = normalize_to_bool(all_gt_df.loc[:, "R proptosis"])
+    all_pred_left_eye = normalize_to_bool(all_pred_df.loc[:, "Left Eye Ophthalmopathy"])
+    all_gt_left_eye = normalize_to_bool(all_gt_df.loc[:, "L proptosis"])
 
     # Right eye
-    print("Right Eye Evaluation (Diseased and Healthy):")
-    evaluate_eye(gt_right_eye, pred_left_eye)
+    print("Right Eye:")
+    print("Evaluation (Diseased and Healthy):")
+    no_values, (fn_idx, fp_idx) = evaluate_eye(all_gt_right_eye, all_pred_right_eye)
+    print_reports(no_values, fn_idx, fp_idx, all_pred_df)
 
     # Left eye
-    print("Left Eye Evaluation (Diseased & Healthy)")
-    evaluate_eye(gt_left_eye, pred_left_eye)
+    print("Left Eye:")
+    print("Evaluation (Diseased & Healthy):")
+    no_values, (fn_idx, fp_idx) = evaluate_eye(all_gt_left_eye, all_pred_left_eye)
+    print_reports(no_values, fn_idx, fp_idx, all_pred_df)
 
 
 if __name__ == "__main__":
@@ -124,12 +149,19 @@ if __name__ == "__main__":
         "predicted_file_path2", type=Path, help="Path to the second predicted file"
     )
     parser.add_argument(
-        "ground_truth_file_path2", type=Path, help="Path to the second ground truth file"
+        "ground_truth_file_path2",
+        type=Path,
+        help="Path to the second ground truth file",
     )
 
     args = parser.parse_args()
-    
+
     if len(sys.argv) == 3:
         evaluate(args.predicted_file_path1, args.ground_truth_file_path1)
     elif len(sys.argv) == 5:
-        evaluate_all(args.predicted_file_path1, args.ground_truth_file_path1, args.predicted_file_path2, args.ground_truth_file_path2)
+        evaluate_all(
+            args.predicted_file_path1,
+            args.ground_truth_file_path1,
+            args.predicted_file_path2,
+            args.ground_truth_file_path2,
+        )
