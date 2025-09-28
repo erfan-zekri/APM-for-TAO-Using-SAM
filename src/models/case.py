@@ -1,10 +1,10 @@
 import os
-import platform
 import logging
 from glob import glob
 from pathlib import Path
 from collections import defaultdict
 import gc
+from typing import Union
 
 from tqdm import tqdm
 from matplotlib import pyplot as plt
@@ -13,18 +13,19 @@ import numpy as np
 from models.eye import Eye, EyeSide
 from models.slice import Slice
 from models.rotation_correction import RotationCorrection
-
-
-os_name = platform.system()
+from utils.dicom_utils import get_largest_dicom_series, convert_to_uint8
 
 
 class Case:
-    def __init__(self, path) -> None:
-        self.path = path
+    def __init__(
+        self, path: str, rotation_correction: Union[RotationCorrection, None] = None
+    ) -> None:
+        self.path: str = path
         self.all_slices_path = self._get_all_image_paths()
         self.group_name = Path(self.all_slices_path[0]).parts[-3]
         self.slices: list[Slice] = self._load_all_slices()
         self.pixel_spacing = self._get_pixel_spacing()
+        self.rotation_correction = rotation_correction
 
     def __del__(self):
         # Best-effort cleanup on garbage collection. Avoid raising exceptions here.
@@ -94,6 +95,7 @@ class Case:
         current_length = 0
         current_start = None
         bad_count = 0
+        num_of_acceptable_bad = 0  # tolerate one bad slice in a streak
 
         for i, slice in enumerate(slices):
             if slice.ratio is None or not np.isfinite(slice.ratio):
@@ -105,7 +107,7 @@ class Case:
                 bad_count = 0
             else:
                 bad_count += 1
-                if bad_count == 1:
+                if bad_count <= num_of_acceptable_bad:
                     # tolerate the first bad slice
                     if current_length == 0:
                         # don’t let the first slice of the streak be bad
@@ -130,20 +132,20 @@ class Case:
 
     def _process_dicom_images(self):
         # series_paths = get_dicom_series_paths(folder_path)
-        rotation_correction = RotationCorrection()
-        best_raw_series, best_series_file_names = rotation_correction.correct(
-            patient_img_path=self.path
-        )
+        if self.rotation_correction:
+            best_raw_series, best_series_file_names = self.rotation_correction.correct(
+                patient_img_path=self.path
+            )
+        else:
+            _, best_raw_series, best_series_file_names = get_largest_dicom_series(
+                self.path
+            )
+
+        best_uint8_series = convert_to_uint8(best_raw_series)
 
         if best_raw_series is None:
             logging.warning("No DICOM series found.")
             return [], []
-
-        # Normalize paths if on Windows
-        if os_name == "Windows":
-            best_series_file_names = [
-                os.path.normpath(path) for path in best_series_file_names
-            ]
 
         slices: list[Slice] = [
             slice for slice in self.slices if slice.img_path in best_series_file_names
@@ -151,8 +153,12 @@ class Case:
         valid_slices: list[Slice] = []
 
         for slice_index, slice in enumerate(slices):
-            slice.set_rotation_corrected_image(best_raw_series[slice_index])
-            slice.calculate_ratio_and_overlay_image()
+            if self.rotation_correction:
+                slice.set_rotation_corrected_image(best_raw_series[slice_index])
+
+            slice.calculate_ratio_and_overlay_image(
+                best_uint8_series[slice_index], best_raw_series[slice_index]
+            )
 
             if slice.ratio is not None:
                 valid_slices.append(slice)  # Store the slice if ratio is valid
