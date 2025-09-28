@@ -3,6 +3,8 @@ import logging
 
 import SimpleITK as sitk
 
+from utils.dicom_utils import get_largest_dicom_series
+
 
 class RotationCorrection:
     def __init__(self):
@@ -12,25 +14,10 @@ class RotationCorrection:
             logging.error("Variable CORRECTION_SOURCE_PATH not set!")
             raise Exception("Variable CORRECTION_SOURCE_PATH not set!")
 
-        self.correction_source, _ = self._get_largest_dicom_series(correction_source_path)
-
-    def _get_largest_dicom_series(self, directory):
-        reader = sitk.ImageSeriesReader()
-        series_IDs = reader.GetGDCMSeriesIDs(directory)
-        if not series_IDs:
-            raise ValueError(f"No DICOM series found in {directory}")
-
-        # Get the series with the most slices
-        largest_series = max(
-            series_IDs,
-            key=lambda sid: len(reader.GetGDCMSeriesFileNames(directory, sid)),
-        )
-        file_names = reader.GetGDCMSeriesFileNames(directory, largest_series)
-        reader.SetFileNames(file_names)
-        return reader.Execute(), file_names
+        self.correction_source, _, _ = get_largest_dicom_series(correction_source_path)
 
     def correct(self, patient_img_path: str):
-        moving_image, best_series_file_names = self._get_largest_dicom_series(
+        moving_image, _, best_series_file_names = get_largest_dicom_series(
             patient_img_path
         )
 
