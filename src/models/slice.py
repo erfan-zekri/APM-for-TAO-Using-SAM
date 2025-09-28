@@ -13,6 +13,7 @@ import numpy as np
 
 from models.eye import Eye, EyeSide
 from common.segmentation import sam_segment_manual_point
+from utils.dicom_utils import convert_to_uint8
 
 
 os_name = platform.system()
@@ -508,14 +509,6 @@ class Slice:
             eval_dict_canny,
         )
 
-    def _convert_to_uint8(self, image_array):
-        min_val = np.min(image_array)
-        max_val = np.max(image_array)
-        uint8_image_array = np.interp(image_array, (min_val, max_val), (0, 255)).astype(
-            np.uint8
-        )
-        return uint8_image_array
-
     def _set_bone_window_threshold(
         self, image, lower_threshold=200, upper_threshold=2000
     ):
@@ -595,15 +588,14 @@ class Slice:
 
         return eyes
 
-    def calculate_ratio_and_overlay_image(self):
-        uint8_corrected_image = self._convert_to_uint8(self.rotation_corrected_image)
-        if len(uint8_corrected_image.shape) == 2:
-            gray_image = uint8_corrected_image
+    def calculate_ratio_and_overlay_image(self, uint8_image, raw_image):
+        if len(uint8_image.shape) == 2:
+            gray_image = uint8_image
         else:
-            gray_image = cv2.cvtColor(uint8_corrected_image, cv2.COLOR_BGR2GRAY)
+            gray_image = cv2.cvtColor(uint8_image, cv2.COLOR_BGR2GRAY)
 
-        windowed = np.clip(self.rotation_corrected_image, 170, 1000)
-        windowed_unit8 = self._convert_to_uint8(windowed)
+        windowed = np.clip(raw_image, 170, 1000)
+        windowed_unit8 = convert_to_uint8(windowed)
         thresholded_image = self._set_bone_window_threshold(windowed_unit8)
         contours = self._find_contours(thresholded_image)
 
