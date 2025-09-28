@@ -6,6 +6,7 @@ import psutil
 
 import pandas as pd
 from models.case import Case
+from models.rotation_correction import RotationCorrection
 from logs.loggging_format import set_logging_format
 
 import matplotlib
@@ -33,6 +34,9 @@ CASE_FILTERS = os.getenv("CASE_FILTERS", "")
 CASE_FILTERS = [case.strip() for case in CASE_FILTERS.split(",") if case.strip()]
 START_CASE = os.getenv("START_CASE", "")
 END_CASE = os.getenv("END_CASE", "")
+APPLY_ROTATION_CORRECTION = bool(int(os.getenv("APPLY_CORRECTION", "0")))
+
+rotation_correction = RotationCorrection() if APPLY_ROTATION_CORRECTION else None
 
 
 def main(root_path):
@@ -66,7 +70,7 @@ def main(root_path):
             if not start:
                 continue
             case_path = os.path.join(group_path, case_name)
-            case = Case(case_path)
+            case = Case(case_path, rotation_correction)
             mem_snapshot("after case construction")
             try:
                 best_left_eye, best_right_eye = case.process(show=False)
