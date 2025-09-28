@@ -12,7 +12,7 @@ import numpy as np
 
 from models.eye import Eye, EyeSide
 from models.slice import Slice
-from models.core import get_core
+from models.rotation_correction import RotationCorrection
 
 
 os_name = platform.system()
@@ -130,7 +130,8 @@ class Case:
 
     def _process_dicom_images(self):
         # series_paths = get_dicom_series_paths(folder_path)
-        best_raw_series, best_series_file_names = get_core().correct_rotation(
+        rotation_correction = RotationCorrection()
+        best_raw_series, best_series_file_names = rotation_correction.correct(
             patient_img_path=self.path
         )
 
@@ -182,9 +183,7 @@ class Case:
             selected_slices, desc="Processing Slices", total=slides_count
         ):
             try:
-                eyes = slice.process(
-                    400, 20, self.pixel_spacing, show, self.group_name
-                )
+                eyes = slice.process(400, 20, self.pixel_spacing, show, self.group_name)
                 all_eyes.extend(eyes)
                 if show:
                     plt.waitforbuttonpress()

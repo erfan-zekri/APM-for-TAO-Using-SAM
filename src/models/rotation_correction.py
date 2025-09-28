@@ -4,7 +4,7 @@ import logging
 import SimpleITK as sitk
 
 
-class Core:
+class RotationCorrection:
     def __init__(self):
         correction_source_path = os.getenv("CORRECTION_SOURCE_PATH")
 
@@ -29,7 +29,7 @@ class Core:
         reader.SetFileNames(file_names)
         return reader.Execute(), file_names
 
-    def correct_rotation(self, patient_img_path: str):
+    def correct(self, patient_img_path: str):
         moving_image, best_series_file_names = self._get_largest_dicom_series(
             patient_img_path
         )
@@ -111,9 +111,3 @@ class Core:
 
         resampled_image_array = sitk.GetArrayFromImage(resampled_image)
         return resampled_image_array, best_series_file_names
-
-
-core = Core()
-
-def get_core():
-    return core
