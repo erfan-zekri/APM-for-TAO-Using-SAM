@@ -618,7 +618,7 @@ class Slice:
             cv2.circle(overlay_image, point, 5, (0, 255, 0), -1)
 
         status_text = f"Ratio: {self.ratio:.2f}"
-        if self._ratio_is_fine(self.ratio):
+        if self.ratio_is_fine:
             status_text += " (OK)"
             flag_color = (0, 255, 0)
         else:
