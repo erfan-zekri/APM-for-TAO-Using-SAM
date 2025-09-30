@@ -604,8 +604,7 @@ class Slice:
             return None, gray_image, thresholded_image, gray_image
 
         top_point = self._top_most_contour(contours)
-        right_point = self._right_most_contour(contours, top_point)
-        left_point = self._left_most_contour(contours, top_point)
+        left_point, right_point = self._find_zygomatic_tips(contours)
 
         self.ratio = self._calculate_line_ratio(left_point, top_point, right_point)
 
