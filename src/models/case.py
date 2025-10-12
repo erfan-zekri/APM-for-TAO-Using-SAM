@@ -134,7 +134,8 @@ class Case:
         # series_paths = get_dicom_series_paths(folder_path)
         if self.rotation_correction:
             best_raw_series, best_series_file_names = self.rotation_correction.correct(
-                patient_img_path=self.path
+                patient_img_path=self.path,
+                save=bool(int(os.getenv("SAVE_CORRECTED", 0))),
             )
         else:
             _, best_raw_series, best_series_file_names = get_largest_dicom_series(

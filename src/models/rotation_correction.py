@@ -16,7 +16,7 @@ class RotationCorrection:
 
         self.correction_source, _, _ = get_largest_dicom_series(correction_source_path)
 
-    def correct(self, patient_img_path: str):
+    def correct(self, patient_img_path: str, save=False):
         moving_image, _, best_series_file_names = get_largest_dicom_series(
             patient_img_path
         )
@@ -95,6 +95,11 @@ class RotationCorrection:
         resampler.SetDefaultPixelValue(0)  # or any value you want for empty space
         resampler.SetTransform(rotation_only)
         resampled_image = resampler.Execute(moving_image)
+
+        if save:
+            output_path = os.path.join(patient_img_path, "rotation_corrected.nii")
+            sitk.WriteImage(resampled_image, output_path)
+            logging.info(f"Saved rotation-corrected image to: {output_path}")
 
         resampled_image_array = sitk.GetArrayFromImage(resampled_image)
         return resampled_image_array, best_series_file_names
