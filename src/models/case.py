@@ -89,6 +89,10 @@ class Case:
                     max_area_eye = eye
         return max_area_eye
 
+    def _top_k_eyes_sorted_by_area(self, eyes: list[Eye], side: EyeSide, TOP_K=5):
+        filtered_eyes = [eye for eye in eyes if eye.eye_side == side and eye.is_circle]
+        return sorted(filtered_eyes, key=lambda e: e.mask_area, reverse=True)[:TOP_K]
+
     def _find_longest_consecutive_green_sequence(self, slices: list[Slice]):
         max_length = 0
         max_start = 0
