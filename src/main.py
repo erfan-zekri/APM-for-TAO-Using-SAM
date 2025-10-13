@@ -73,26 +73,37 @@ def main(root_path):
             case = Case(case_path, rotation_correction)
             mem_snapshot("after case construction")
             try:
-                best_left_eye, best_right_eye = case.process(show=False)
+                left_eyes_sorted, right_eyes_sorted = case.process(show=False)
+
                 if not SAVE_RESULTS:
                     continue
+
                 mem_snapshot("after processing slices")
+
                 # Save results
                 # Left Eye
-                if best_left_eye:
-                    left_eye_result_path = os.path.join(
-                        RESULTS_PATH, group_type, case_name, "Left.png"
-                    )
-                    best_left_eye_mm_distance = best_left_eye.mm_distance
-                    best_left_eye_pixel_distance = best_left_eye.pixel_distance
-                    left_eye_ophthalmopathy = (
-                        "True"
-                        if best_left_eye.mm_distance < DISEASED_THRESHOLD
-                        else "False"
-                    )
-                    best_left_eye.save_image(left_eye_result_path)
-                    best_left_eye.close()
-                    del best_left_eye
+                if left_eyes_sorted:
+                    for idx, e in enumerate(left_eyes_sorted):
+                        eye_result_path = os.path.join(
+                            RESULTS_PATH,
+                            group_type,
+                            case_name,
+                            f"Left_{idx}.png",
+                        )
+                        e.save_image(eye_result_path)
+
+                        if idx == 0:  # Best left eye
+                            best_left_eye_mm_distance = e.mm_distance
+                            best_left_eye_pixel_distance = e.pixel_distance
+                            left_eye_ophthalmopathy = (
+                                "True"
+                                if e.mm_distance < DISEASED_THRESHOLD
+                                else "False"
+                            )
+                            left_eye_result_path = eye_result_path
+
+                        e.close()
+                        del e
                 else:
                     left_eye_result_path = ""
                     best_left_eye_mm_distance = ""
@@ -100,20 +111,28 @@ def main(root_path):
                     left_eye_ophthalmopathy = ""
 
                 # Right Eye
-                if best_right_eye:
-                    right_eye_result_path = os.path.join(
-                        RESULTS_PATH, group_type, case_name, "Right.png"
-                    )
-                    best_right_eye_mm_distance = best_right_eye.mm_distance
-                    best_right_eye_pixel_distance = best_right_eye.pixel_distance
-                    right_eye_ophthalmopathy = (
-                        "True"
-                        if best_right_eye.mm_distance < DISEASED_THRESHOLD
-                        else "False"
-                    )
-                    best_right_eye.save_image(right_eye_result_path)
-                    best_right_eye.close()
-                    del best_right_eye
+                if right_eyes_sorted:
+                    for idx, e in enumerate(right_eyes_sorted):
+                        eye_result_path = os.path.join(
+                            RESULTS_PATH,
+                            group_type,
+                            case_name,
+                            f"Right_{idx}.png",
+                        )
+                        e.save_image(eye_result_path)
+
+                        if idx == 0:  # Best right eye
+                            best_right_eye_mm_distance = e.mm_distance
+                            best_right_eye_pixel_distance = e.pixel_distance
+                            right_eye_ophthalmopathy = (
+                                "True"
+                                if e.mm_distance < DISEASED_THRESHOLD
+                                else "False"
+                            )
+                            right_eye_result_path = eye_result_path
+
+                        e.close()
+                        del e
                 else:
                     right_eye_result_path = ""
                     best_right_eye_mm_distance = ""
@@ -133,6 +152,7 @@ def main(root_path):
                     left_eye_ophthalmopathy,
                     right_eye_ophthalmopathy,
                 ]
+
             except Exception as e:
                 logging.error(
                     f"Error processing case {case_name} in group {group_type}: {e}"
