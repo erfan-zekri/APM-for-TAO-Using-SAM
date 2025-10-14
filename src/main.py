@@ -3,6 +3,7 @@ import os
 import gc
 import tracemalloc
 import psutil
+from pathlib import Path
 
 import pandas as pd
 from models.case import Case
@@ -81,7 +82,14 @@ def main(root_path):
                 mem_snapshot("after processing slices")
 
                 # Save results
+                metadata_file = (
+                    Path(RESULTS_PATH) / group_type / case_name / "metadata.txt"
+                )
+                metadata_file.parent.mkdir(parents=True, exist_ok=True)
+
                 # Left Eye
+                metadata_file.write_text("LEFT EYE\n")
+
                 left_eye_result_path = ""
                 best_left_eye_mm_distance = ""
                 best_left_eye_pixel_distance = ""
@@ -94,6 +102,9 @@ def main(root_path):
                         f"Left_{idx}.png",
                     )
                     e.save_image(eye_result_path)
+                    metadata_file.write_text(
+                        metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
+                    )
 
                     if idx == 0:  # Best left eye
                         best_left_eye_mm_distance = e.mm_distance
@@ -107,6 +118,8 @@ def main(root_path):
                     del e
 
                 # Right Eye
+                metadata_file.write_text(metadata_file.read_text() + "\nRIGHT EYE\n")
+
                 right_eye_result_path = ""
                 best_right_eye_mm_distance = ""
                 best_right_eye_pixel_distance = ""
@@ -119,6 +132,9 @@ def main(root_path):
                         f"Right_{idx}.png",
                     )
                     e.save_image(eye_result_path)
+                    metadata_file.write_text(
+                        metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
+                    )
 
                     if idx == 0:  # Best right eye
                         best_right_eye_mm_distance = e.mm_distance
