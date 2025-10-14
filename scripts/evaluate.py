@@ -148,6 +148,30 @@ def evaluate_all(
     all_gt_right_eye = normalize_to_bool(all_gt_df.loc[:, "R proptosis"])
     all_pred_left_eye = normalize_to_bool(all_pred_df.loc[:, "Left Eye Ophthalmopathy"])
     all_gt_left_eye = normalize_to_bool(all_gt_df.loc[:, "L proptosis"])
+    all_pred_eye = pd.Series(
+        [
+            None if (x is None or y is None) else (x or y)
+            for x, y in zip(all_pred_left_eye, all_pred_right_eye)
+        ]
+    )
+    all_gt_eye = pd.Series(
+        [
+            None if (x is None or y is None) else (x or y)
+            for x, y in zip(all_gt_left_eye, all_gt_right_eye)
+        ]
+    )
+
+    # Distance
+    all_gt_right_distance = all_gt_df.loc[:, "R mm distance"]
+    all_gt_left_distance = all_gt_df.loc[:, "L mm distance"]
+    all_gt_distance = pd.concat(
+        [all_gt_left_distance, all_gt_right_distance], ignore_index=True
+    )
+    all_pred_right_distance = all_pred_df.loc[:, "Right Eye mm Distance"]
+    all_pred_left_distance = all_pred_df.loc[:, "Left Eye mm Distance"]
+    all_pred_distance = pd.concat(
+        [all_pred_left_distance, all_pred_right_distance], ignore_index=True
+    )
 
     # Right eye
     print("Right Eye:")
@@ -156,7 +180,7 @@ def evaluate_all(
         all_gt_right_eye, all_pred_right_eye
     )
     mae, mse, rmse = evaluate_eye_regression(
-        all_gt_df.loc[:, "R mm distance"], all_pred_df.loc[:, "Right Eye mm Distance"]
+        all_gt_right_distance, all_pred_right_distance
     )
     print_reports(no_values, fn_idx, fp_idx, all_pred_df, mae, mse, rmse)
 
@@ -167,8 +191,15 @@ def evaluate_all(
         all_gt_left_eye, all_pred_left_eye
     )
     mae, mse, rmse = evaluate_eye_regression(
-        all_gt_df.loc[:, "L mm distance"], all_pred_df.loc[:, "Left Eye mm Distance"]
+        all_gt_left_distance, all_pred_left_distance
     )
+    print_reports(no_values, fn_idx, fp_idx, all_pred_df, mae, mse, rmse)
+
+    # As Healthy or Diseased
+    print("As Healthy or Diseased:")
+    print("Evaluation:")
+    no_values, (fn_idx, fp_idx) = evaluate_eye_classification(all_gt_eye, all_pred_eye)
+    mae, mse, rmse = evaluate_eye_regression(all_gt_distance, all_pred_distance)
     print_reports(no_values, fn_idx, fp_idx, all_pred_df, mae, mse, rmse)
 
 
