@@ -25,8 +25,12 @@ class DailyNamedFileHandler(TimedRotatingFileHandler):
 
 
 def set_logging_format():
-    # Set up the root logger
-    logging.basicConfig(level=logging.INFO)  # Set the logging level for the root logger
+    logger = logging.getLogger()
+    logger.setLevel(logging.INFO)
+
+    # Remove any existing handlers (in case this function is called multiple times)
+    if logger.hasHandlers():
+        logger.handlers.clear()
 
     # Create file handler that writes to app_YYYY-MM-DD.log directly
     file_handler = DailyNamedFileHandler('app', when='midnight', interval=1, backupCount=7)
@@ -42,6 +46,5 @@ def set_logging_format():
     console_handler.setFormatter(formatter)
 
     # Add the handlers to the logger
-    logger = logging.getLogger()
     logger.addHandler(file_handler)
     logger.addHandler(console_handler)
