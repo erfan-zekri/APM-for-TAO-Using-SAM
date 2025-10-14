@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import cv2
 
-from common.functions import check_is_circle
+from common.functions import calculate_circle_score
 
 
 class FarLowPointSide(Enum):
@@ -24,12 +24,15 @@ class EyeSide(Enum):
 
 class Eye:
     def __init__(self, circle, masks, confidences, eye_side: EyeSide) -> None:
+        self.CIRCLE_THRESHOLD = 0.8
+
         self.circle = circle
         self.confidences = confidences
         self.eye_side = eye_side
 
         self.title = "Right" if eye_side == EyeSide.RIGHT else "Left"
-        self.mask, self.is_circle = self._best_mask(masks)
+        self.mask = self._best_mask(masks)
+        self.circle_score: float = calculate_circle_score(self.mask)
         self.mask_area = self.mask.sum()
         self.far_low_point = self._far_low_point()
 
@@ -44,15 +47,22 @@ class Eye:
             # never let __del__ raise, or GC will skip cleanup
             pass
 
-    def _best_mask(self, masks) -> Tuple[np.ndarray, bool]:
-        is_circle, _ = check_is_circle(masks[0], threshold=0.8)
-        return masks[0], is_circle
+    @property
+    def is_circle(self, circle_score=None) -> bool:
+        return (
+            self.circle_score >= self.CIRCLE_THRESHOLD
+            if circle_score is None
+            else circle_score >= self.CIRCLE_THRESHOLD
+        )
+
+    def _best_mask(self, masks) -> np.ndarray:
+        return masks[0]
 
         for mask in masks:
-            is_circle, _ = check_is_circle(mask, threshold=0.8)
-            if is_circle:
-                return mask, True
-        return masks[0], False
+            circle_score = calculate_circle_score(mask)
+            if self.is_circle(circle_score):
+                return mask
+        return masks[0]
 
     def create_image(self, bone_img, horizontal_point1, horizontal_point2):
         fig, axs = plt.subplots()

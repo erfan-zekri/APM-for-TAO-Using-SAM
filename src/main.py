@@ -3,6 +3,7 @@ import os
 import gc
 import tracemalloc
 import psutil
+from pathlib import Path
 
 import pandas as pd
 from models.case import Case
@@ -73,52 +74,78 @@ def main(root_path):
             case = Case(case_path, rotation_correction)
             mem_snapshot("after case construction")
             try:
-                best_left_eye, best_right_eye = case.process(show=False)
+                left_eyes_sorted, right_eyes_sorted = case.process(show=False)
+
                 if not SAVE_RESULTS:
                     continue
+
                 mem_snapshot("after processing slices")
+
                 # Save results
+                metadata_file = (
+                    Path(RESULTS_PATH) / group_type / case_name / "metadata.txt"
+                )
+                metadata_file.parent.mkdir(parents=True, exist_ok=True)
+
                 # Left Eye
-                if best_left_eye:
-                    left_eye_result_path = os.path.join(
-                        RESULTS_PATH, group_type, case_name, "Left.png"
+                metadata_file.write_text("LEFT EYE\n")
+
+                left_eye_result_path = ""
+                best_left_eye_mm_distance = ""
+                best_left_eye_pixel_distance = ""
+                left_eye_ophthalmopathy = ""
+                for idx, e in enumerate(left_eyes_sorted):
+                    eye_result_path = os.path.join(
+                        RESULTS_PATH,
+                        group_type,
+                        case_name,
+                        f"Left_{idx}.png",
                     )
-                    best_left_eye_mm_distance = best_left_eye.mm_distance
-                    best_left_eye_pixel_distance = best_left_eye.pixel_distance
-                    left_eye_ophthalmopathy = (
-                        "True"
-                        if best_left_eye.mm_distance < DISEASED_THRESHOLD
-                        else "False"
+                    e.save_image(eye_result_path)
+                    metadata_file.write_text(
+                        metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
                     )
-                    best_left_eye.save_image(left_eye_result_path)
-                    best_left_eye.close()
-                    del best_left_eye
-                else:
-                    left_eye_result_path = ""
-                    best_left_eye_mm_distance = ""
-                    best_left_eye_pixel_distance = ""
-                    left_eye_ophthalmopathy = ""
+
+                    if idx == 0:  # Best left eye
+                        best_left_eye_mm_distance = e.mm_distance
+                        best_left_eye_pixel_distance = e.pixel_distance
+                        left_eye_ophthalmopathy = (
+                            "True" if e.mm_distance < DISEASED_THRESHOLD else "False"
+                        )
+                        left_eye_result_path = eye_result_path
+
+                    e.close()
+                    del e
 
                 # Right Eye
-                if best_right_eye:
-                    right_eye_result_path = os.path.join(
-                        RESULTS_PATH, group_type, case_name, "Right.png"
+                metadata_file.write_text(metadata_file.read_text() + "\nRIGHT EYE\n")
+
+                right_eye_result_path = ""
+                best_right_eye_mm_distance = ""
+                best_right_eye_pixel_distance = ""
+                right_eye_ophthalmopathy = ""
+                for idx, e in enumerate(right_eyes_sorted):
+                    eye_result_path = os.path.join(
+                        RESULTS_PATH,
+                        group_type,
+                        case_name,
+                        f"Right_{idx}.png",
                     )
-                    best_right_eye_mm_distance = best_right_eye.mm_distance
-                    best_right_eye_pixel_distance = best_right_eye.pixel_distance
-                    right_eye_ophthalmopathy = (
-                        "True"
-                        if best_right_eye.mm_distance < DISEASED_THRESHOLD
-                        else "False"
+                    e.save_image(eye_result_path)
+                    metadata_file.write_text(
+                        metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
                     )
-                    best_right_eye.save_image(right_eye_result_path)
-                    best_right_eye.close()
-                    del best_right_eye
-                else:
-                    right_eye_result_path = ""
-                    best_right_eye_mm_distance = ""
-                    best_right_eye_pixel_distance = ""
-                    right_eye_ophthalmopathy = ""
+
+                    if idx == 0:  # Best right eye
+                        best_right_eye_mm_distance = e.mm_distance
+                        best_right_eye_pixel_distance = e.pixel_distance
+                        right_eye_ophthalmopathy = (
+                            "True" if e.mm_distance < DISEASED_THRESHOLD else "False"
+                        )
+                        right_eye_result_path = eye_result_path
+
+                    e.close()
+                    del e
 
                 mem_snapshot("after cleanup")
 
@@ -133,6 +160,7 @@ def main(root_path):
                     left_eye_ophthalmopathy,
                     right_eye_ophthalmopathy,
                 ]
+
             except Exception as e:
                 logging.error(
                     f"Error processing case {case_name} in group {group_type}: {e}"

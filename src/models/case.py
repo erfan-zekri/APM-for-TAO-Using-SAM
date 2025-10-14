@@ -89,6 +89,10 @@ class Case:
                     max_area_eye = eye
         return max_area_eye
 
+    def _top_k_eyes_sorted_by_area(self, eyes: list[Eye], side: EyeSide, TOP_K=5):
+        filtered_eyes = [eye for eye in eyes if eye.eye_side == side and eye.is_circle]
+        return sorted(filtered_eyes, key=lambda e: e.mask_area, reverse=True)[:TOP_K]
+
     def _find_longest_consecutive_green_sequence(self, slices: list[Slice]):
         max_length = 0
         max_start = 0
@@ -177,12 +181,12 @@ class Case:
             logging.warning("No consecutive green sequences found.")
             return []
 
-    def process(self, show=False) -> tuple[Eye | None, Eye | None] | None:
+    def process(self, show=False) -> tuple[list[Eye], list[Eye]]:
         selected_slices: list[Slice] = self._process_dicom_images()
 
         if not selected_slices:
             logging.warning("No green images to display.")
-            return
+            raise ValueError("No green images to display.")
 
         slides_count = len(selected_slices)
         all_eyes = []
@@ -198,11 +202,11 @@ class Case:
             except Exception as e:
                 logging.error(f"Failed to process slide: {e}")
 
-        best_left_eye = self._eye_with_most_area(all_eyes, EyeSide.LEFT)
-        best_right_eye = self._eye_with_most_area(all_eyes, EyeSide.RIGHT)
+        left_eyes_sorted = self._top_k_eyes_sorted_by_area(all_eyes, EyeSide.LEFT)
+        right_eyes_sorted = self._top_k_eyes_sorted_by_area(all_eyes, EyeSide.RIGHT)
 
         for e in all_eyes:
-            if e is best_left_eye or e is best_right_eye:
+            if e in left_eyes_sorted or e in right_eyes_sorted:
                 continue
             try:
                 e.close()
@@ -212,7 +216,7 @@ class Case:
         # Optionally also free the list container
         all_eyes = None
 
-        return best_left_eye, best_right_eye
+        return left_eyes_sorted, right_eyes_sorted
 
     def close(self):
         """Explicit cleanup: close contained Slice objects and remove large references."""

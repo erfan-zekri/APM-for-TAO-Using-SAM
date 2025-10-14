@@ -35,19 +35,18 @@ def preprocess_mask(mask):
     return binary_mask
 
 
-def check_is_circle(mask, threshold=0.9):
+def calculate_circle_score(mask) -> float:
     mask = preprocess_mask(mask)  # Preprocess the mask before finding contours
 
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
     if len(contours) == 0:
-        return False, 0.0
+        return 0.0
 
     cnt = max(contours, key=cv2.contourArea)
     contour_area = cv2.contourArea(cnt)
     (x, y), radius = cv2.minEnclosingCircle(cnt)
     circle_area = np.pi * (radius**2)
     circularity = contour_area / circle_area
-    is_circle = circularity >= threshold
 
-    return is_circle, circularity
+    return circularity
