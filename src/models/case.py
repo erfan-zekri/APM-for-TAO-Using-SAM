@@ -4,7 +4,7 @@ from glob import glob
 from pathlib import Path
 from collections import defaultdict
 import gc
-from typing import Union
+from typing import Tuple, Union
 
 from tqdm import tqdm
 from matplotlib import pyplot as plt
@@ -296,10 +296,12 @@ class Case:
     def retrieve_best_eyes_info(
         self, left_eyes_sorted: list[Eye], right_eyes_sorted: list[Eye]
     ):
-        best_left_eye = self.best_eye(left_eyes_sorted)
-        best_right_eye = self.best_eye(right_eyes_sorted)
+        best_left_eye_idx, best_left_eye = self.best_eye(left_eyes_sorted)
+        best_right_eye_idx, best_right_eye = self.best_eye(right_eyes_sorted)
 
         return {
+            "best_left_eye_index": best_left_eye_idx,
+            "best_right_eye_index": best_right_eye_idx,
             "best_left_eye_mm_distance": best_left_eye.mm_distance
             if best_left_eye
             else "",
