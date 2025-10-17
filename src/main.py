@@ -82,28 +82,29 @@ def main(root_path):
 
                 # Save results
                 (
-                    best_left_eye_mm_distance,
-                    best_right_eye_mm_distance,
-                    best_left_eye_pixel_distance,
-                    best_right_eye_pixel_distance,
                     left_eye_result_path,
                     right_eye_result_path,
-                    left_eye_ophthalmopathy,
-                    right_eye_ophthalmopathy,
                 ) = case.save_results(left_eyes_sorted, right_eyes_sorted, RESULTS_PATH)
+
+                best_left_eye = case.best_eye(left_eyes_sorted)
+                best_right_eye = case.best_eye(right_eyes_sorted)
 
                 mem_snapshot("after cleanup")
 
                 df.loc[idx] = [
                     case_name,
-                    best_left_eye_mm_distance,
-                    best_right_eye_mm_distance,
-                    best_left_eye_pixel_distance,
-                    best_right_eye_pixel_distance,
+                    best_left_eye.mm_distance if best_left_eye else "",
+                    best_right_eye.mm_distance if best_right_eye else "",
+                    best_left_eye.pixel_distance if best_left_eye else "",
+                    best_right_eye.pixel_distance if best_right_eye else "",
                     left_eye_result_path,
                     right_eye_result_path,
-                    left_eye_ophthalmopathy,
-                    right_eye_ophthalmopathy,
+                    ("True" if best_left_eye.is_diseased else "False")
+                    if best_left_eye
+                    else "",
+                    ("True" if best_right_eye.is_diseased else "False")
+                    if best_right_eye
+                    else "",
                 ]
 
             except Exception as e:
