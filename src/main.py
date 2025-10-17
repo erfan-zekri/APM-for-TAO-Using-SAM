@@ -88,7 +88,13 @@ def main(root_path):
                 (
                     left_eye_result_path,
                     right_eye_result_path,
-                ) = case.save_results(left_eyes_sorted, right_eyes_sorted, RESULTS_PATH)
+                ) = case.save_results(
+                    left_eyes_sorted,
+                    right_eyes_sorted,
+                    best_left_eye_idx=best_eyes_info["best_left_eye_index"],
+                    best_right_eye_idx=best_eyes_info["best_right_eye_index"],
+                    results_path=RESULTS_PATH,
+                )
 
                 mem_snapshot("after cleanup")
 
