@@ -223,8 +223,13 @@ class Case:
 
         return left_eyes_sorted, right_eyes_sorted
 
-    def best_eye(self, eyes: list[Eye]) -> Eye | None:
-        return eyes[0] if eyes else None
+    def best_eye(self, eyes: list[Eye]) -> Tuple[int | None, Eye | None]:
+        if not eyes:
+            return None, None
+
+        # return 0, eyes[0]
+
+        return min(enumerate(eyes), key=lambda e: e[1].mm_distance)
 
     def save_results(
         self,
