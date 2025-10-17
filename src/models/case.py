@@ -286,6 +286,37 @@ class Case:
             right_eye_result_path,
         )
 
+    def retrieve_best_eyes_info(
+        self, left_eyes_sorted: list[Eye], right_eyes_sorted: list[Eye]
+    ):
+        best_left_eye = self.best_eye(left_eyes_sorted)
+        best_right_eye = self.best_eye(right_eyes_sorted)
+
+        return {
+            "best_left_eye_mm_distance": best_left_eye.mm_distance
+            if best_left_eye
+            else "",
+            "best_right_eye_mm_distance": best_right_eye.mm_distance
+            if best_right_eye
+            else "",
+            "best_left_eye_pixel_distance": best_left_eye.pixel_distance
+            if best_left_eye
+            else "",
+            "best_right_eye_pixel_distance": best_right_eye.pixel_distance
+            if best_right_eye
+            else "",
+            "best_left_eye_is_diseased": (
+                "True" if best_left_eye.is_diseased else "False"
+            )
+            if best_left_eye
+            else "",
+            "best_right_eye_is_diseased": (
+                "True" if best_right_eye.is_diseased else "False"
+            )
+            if best_right_eye
+            else "",
+        }
+
     def close(self):
         """Explicit cleanup: close contained Slice objects and remove large references."""
         try:
