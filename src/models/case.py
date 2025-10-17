@@ -235,6 +235,8 @@ class Case:
         self,
         left_eyes_sorted: list[Eye],
         right_eyes_sorted: list[Eye],
+        best_left_eye_idx: int,
+        best_right_eye_idx: int,
         results_path,
     ):
         metadata_file = (
@@ -258,7 +260,7 @@ class Case:
                 metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
             )
 
-            if idx == 0:  # Best left eye
+            if idx == best_left_eye_idx:  # Best left eye
                 left_eye_result_path = eye_result_path
 
             e.close()
@@ -280,7 +282,7 @@ class Case:
                 metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
             )
 
-            if idx == 0:  # Best right eye
+            if idx == best_right_eye_idx:  # Best right eye
                 right_eye_result_path = eye_result_path
 
             e.close()
