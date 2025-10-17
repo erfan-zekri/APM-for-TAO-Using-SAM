@@ -11,6 +11,7 @@ import pydicom as dcm
 from pydicom import FileDataset
 import numpy as np
 
+from models.circle import Circle
 from models.eye import Eye, EyeSide
 from common.segmentation import sam_segment_manual_point
 from utils.dicom_utils import convert_to_uint8
@@ -247,7 +248,7 @@ class Slice:
 
             eyes.append(
                 Eye(
-                    circle,
+                    Circle(x, y, r),
                     masks,
                     confidences,
                     EyeSide.RIGHT if circle[0] < img_width / 2 else EyeSide.LEFT,

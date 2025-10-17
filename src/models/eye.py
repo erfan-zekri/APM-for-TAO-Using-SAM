@@ -1,6 +1,5 @@
 from enum import Enum
 import logging
-from typing import Tuple
 import os
 import math
 
@@ -9,6 +8,7 @@ import numpy as np
 import cv2
 
 from common.functions import calculate_circle_score
+from models.circle import Circle
 
 
 class FarLowPointSide(Enum):
@@ -23,10 +23,10 @@ class EyeSide(Enum):
 
 
 class Eye:
-    def __init__(self, circle, masks, confidences, eye_side: EyeSide) -> None:
+    def __init__(self, circle: Circle, masks, confidences, eye_side: EyeSide) -> None:
         self.CIRCLE_THRESHOLD = 0.8
 
-        self.circle = circle
+        self.circle: Circle = circle
         self.confidences = confidences
         self.eye_side = eye_side
 
@@ -85,6 +85,17 @@ class Eye:
         axs.set_title(
             f"{self.title} Eye Distance: {self.pixel_distance} pixels, {self.mm_distance} mm"
         )
+
+        # Draw circle
+        axs.add_patch(plt.Circle((self.circle.x, self.circle.y), self.circle.radius, color='yellow', fill=False, linewidth=1))
+        axs.scatter(self.circle.x, self.circle.y, c="yellow", marker="p", linewidth=1)
+
+        axs.scatter(self.circle.x + self.circle.radius, self.circle.y + self.circle.radius, c="yellow", marker="x", linewidth=1)
+        axs.scatter(self.circle.x - self.circle.radius, self.circle.y + self.circle.radius, c="yellow", marker="x", linewidth=1)
+        axs.scatter(self.circle.x + self.circle.radius, self.circle.y - self.circle.radius, c="yellow", marker="x", linewidth=1)
+        axs.scatter(self.circle.x - self.circle.radius, self.circle.y - self.circle.radius, c="yellow", marker="x", linewidth=1)
+
+        
 
         # Save the figure to a buffer
         fig.canvas.draw()
