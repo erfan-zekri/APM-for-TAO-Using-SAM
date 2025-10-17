@@ -15,8 +15,6 @@ from models.slice import Slice
 from models.rotation_correction import RotationCorrection
 from utils.dicom_utils import get_largest_dicom_series, convert_to_uint8
 
-DISEASED_THRESHOLD = int(os.getenv("DISEASED_THRESHOLD", "5"))
-
 
 class Case:
     def __init__(
@@ -225,10 +223,13 @@ class Case:
 
         return left_eyes_sorted, right_eyes_sorted
 
+    def best_eye(self, eyes: list[Eye]) -> Eye | None:
+        return eyes[0] if eyes else None
+
     def save_results(
         self,
-        left_eyes_sorted,
-        right_eyes_sorted,
+        left_eyes_sorted: list[Eye],
+        right_eyes_sorted: list[Eye],
         results_path,
     ):
         metadata_file = (
@@ -240,9 +241,6 @@ class Case:
         metadata_file.write_text("LEFT EYE\n")
 
         left_eye_result_path = ""
-        best_left_eye_mm_distance = ""
-        best_left_eye_pixel_distance = ""
-        left_eye_ophthalmopathy = ""
         for idx, e in enumerate(left_eyes_sorted):
             eye_result_path = os.path.join(
                 results_path,
@@ -256,11 +254,6 @@ class Case:
             )
 
             if idx == 0:  # Best left eye
-                best_left_eye_mm_distance = e.mm_distance
-                best_left_eye_pixel_distance = e.pixel_distance
-                left_eye_ophthalmopathy = (
-                    "True" if e.mm_distance < DISEASED_THRESHOLD else "False"
-                )
                 left_eye_result_path = eye_result_path
 
             e.close()
@@ -270,9 +263,6 @@ class Case:
         metadata_file.write_text(metadata_file.read_text() + "\nRIGHT EYE\n")
 
         right_eye_result_path = ""
-        best_right_eye_mm_distance = ""
-        best_right_eye_pixel_distance = ""
-        right_eye_ophthalmopathy = ""
         for idx, e in enumerate(right_eyes_sorted):
             eye_result_path = os.path.join(
                 results_path,
@@ -286,25 +276,14 @@ class Case:
             )
 
             if idx == 0:  # Best right eye
-                best_right_eye_mm_distance = e.mm_distance
-                best_right_eye_pixel_distance = e.pixel_distance
-                right_eye_ophthalmopathy = (
-                    "True" if e.mm_distance < DISEASED_THRESHOLD else "False"
-                )
                 right_eye_result_path = eye_result_path
 
             e.close()
             del e
 
         return (
-            best_left_eye_mm_distance,
-            best_right_eye_mm_distance,
-            best_left_eye_pixel_distance,
-            best_right_eye_pixel_distance,
             left_eye_result_path,
             right_eye_result_path,
-            left_eye_ophthalmopathy,
-            right_eye_ophthalmopathy,
         )
 
     def close(self):
