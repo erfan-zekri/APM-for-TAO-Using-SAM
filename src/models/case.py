@@ -15,14 +15,21 @@ from models.slice import Slice
 from models.rotation_correction import RotationCorrection
 from utils.dicom_utils import get_largest_dicom_series, convert_to_uint8
 
+DISEASED_THRESHOLD = int(os.getenv("DISEASED_THRESHOLD", "5"))
+
 
 class Case:
     def __init__(
-        self, path: str, rotation_correction: Union[RotationCorrection, None] = None
+        self,
+        path: str,
+        group_name: str,
+        name: str,
+        rotation_correction: Union[RotationCorrection, None] = None,
     ) -> None:
         self.path: str = path
         self.all_slices_path = self._get_all_image_paths()
-        self.group_name = Path(self.all_slices_path[0]).parts[-3]
+        self.group_name = group_name
+        self.name = name
         self.slices: list[Slice] = self._load_all_slices()
         self.pixel_spacing = self._get_pixel_spacing()
         self.rotation_correction = rotation_correction
@@ -218,6 +225,88 @@ class Case:
 
         return left_eyes_sorted, right_eyes_sorted
 
+    def save_results(
+        self,
+        left_eyes_sorted,
+        right_eyes_sorted,
+        results_path,
+    ):
+        metadata_file = (
+            Path(results_path) / self.group_name / self.name / "metadata.txt"
+        )
+        metadata_file.parent.mkdir(parents=True, exist_ok=True)
+
+        # Left Eye
+        metadata_file.write_text("LEFT EYE\n")
+
+        left_eye_result_path = ""
+        best_left_eye_mm_distance = ""
+        best_left_eye_pixel_distance = ""
+        left_eye_ophthalmopathy = ""
+        for idx, e in enumerate(left_eyes_sorted):
+            eye_result_path = os.path.join(
+                results_path,
+                self.group_name,
+                self.name,
+                f"Left_{idx}.png",
+            )
+            e.save_image(eye_result_path)
+            metadata_file.write_text(
+                metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
+            )
+
+            if idx == 0:  # Best left eye
+                best_left_eye_mm_distance = e.mm_distance
+                best_left_eye_pixel_distance = e.pixel_distance
+                left_eye_ophthalmopathy = (
+                    "True" if e.mm_distance < DISEASED_THRESHOLD else "False"
+                )
+                left_eye_result_path = eye_result_path
+
+            e.close()
+            del e
+
+        # Right Eye
+        metadata_file.write_text(metadata_file.read_text() + "\nRIGHT EYE\n")
+
+        right_eye_result_path = ""
+        best_right_eye_mm_distance = ""
+        best_right_eye_pixel_distance = ""
+        right_eye_ophthalmopathy = ""
+        for idx, e in enumerate(right_eyes_sorted):
+            eye_result_path = os.path.join(
+                results_path,
+                self.group_name,
+                self.name,
+                f"Right_{idx}.png",
+            )
+            e.save_image(eye_result_path)
+            metadata_file.write_text(
+                metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
+            )
+
+            if idx == 0:  # Best right eye
+                best_right_eye_mm_distance = e.mm_distance
+                best_right_eye_pixel_distance = e.pixel_distance
+                right_eye_ophthalmopathy = (
+                    "True" if e.mm_distance < DISEASED_THRESHOLD else "False"
+                )
+                right_eye_result_path = eye_result_path
+
+            e.close()
+            del e
+
+        return (
+            best_left_eye_mm_distance,
+            best_right_eye_mm_distance,
+            best_left_eye_pixel_distance,
+            best_right_eye_pixel_distance,
+            left_eye_result_path,
+            right_eye_result_path,
+            left_eye_ophthalmopathy,
+            right_eye_ophthalmopathy,
+        )
+
     def close(self):
         """Explicit cleanup: close contained Slice objects and remove large references."""
         try:
@@ -248,6 +337,7 @@ class Case:
             self.all_slices_path = None
             self.pixel_spacing = None
             self.group_name = None
+            self.name = None
             self.path = None
         finally:
             # Hint to GC (optional)
