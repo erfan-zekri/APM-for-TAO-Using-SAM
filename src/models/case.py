@@ -15,6 +15,8 @@ from models.slice import Slice
 from models.rotation_correction import RotationCorrection
 from utils.dicom_utils import get_largest_dicom_series, convert_to_uint8
 
+TOP_K_EYES = int(os.getenv("TOP_K_EYES", "1"))
+
 
 class Case:
     def __init__(
@@ -94,9 +96,9 @@ class Case:
                     max_area_eye = eye
         return max_area_eye
 
-    def _top_k_eyes_sorted_by_area(self, eyes: list[Eye], side: EyeSide, TOP_K=5):
+    def _top_k_eyes_sorted_by_area(self, eyes: list[Eye], side: EyeSide, k: int):
         filtered_eyes = [eye for eye in eyes if eye.eye_side == side and eye.is_circle]
-        return sorted(filtered_eyes, key=lambda e: e.mask_area, reverse=True)[:TOP_K]
+        return sorted(filtered_eyes, key=lambda e: e.mask_area, reverse=True)[:k]
 
     def _find_longest_consecutive_green_sequence(self, slices: list[Slice]):
         max_length = 0
@@ -207,8 +209,12 @@ class Case:
             except Exception as e:
                 logging.error(f"Failed to process slide: {e}")
 
-        left_eyes_sorted = self._top_k_eyes_sorted_by_area(all_eyes, EyeSide.LEFT)
-        right_eyes_sorted = self._top_k_eyes_sorted_by_area(all_eyes, EyeSide.RIGHT)
+        left_eyes_sorted = self._top_k_eyes_sorted_by_area(
+            all_eyes, EyeSide.LEFT, TOP_K_EYES
+        )
+        right_eyes_sorted = self._top_k_eyes_sorted_by_area(
+            all_eyes, EyeSide.RIGHT, TOP_K_EYES
+        )
 
         for e in all_eyes:
             if e in left_eyes_sorted or e in right_eyes_sorted:
