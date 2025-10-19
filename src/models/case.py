@@ -233,9 +233,9 @@ class Case:
         if not eyes:
             return None, None
 
-        # return 0, eyes[0]
+        return 0, eyes[0]
 
-        return min(enumerate(eyes), key=lambda e: e[1].mm_distance)
+        # return min(enumerate(eyes), key=lambda e: e[1].mm_distance)
 
     def save_results(
         self,
