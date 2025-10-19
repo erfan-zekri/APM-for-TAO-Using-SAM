@@ -10,6 +10,8 @@ import cv2
 from common.functions import calculate_circle_score
 from models.circle import Circle
 
+DISEASED_THRESHOLD = int(os.getenv("DISEASED_THRESHOLD", "5"))
+
 
 class FarLowPointSide(Enum):
     ABOVE = -1
@@ -87,15 +89,45 @@ class Eye:
         )
 
         # Draw circle
-        axs.add_patch(plt.Circle((self.circle.x, self.circle.y), self.circle.radius, color='yellow', fill=False, linewidth=1))
+        axs.add_patch(
+            plt.Circle(
+                (self.circle.x, self.circle.y),
+                self.circle.radius,
+                color="yellow",
+                fill=False,
+                linewidth=1,
+            )
+        )
         axs.scatter(self.circle.x, self.circle.y, c="yellow", marker="p", linewidth=1)
 
-        axs.scatter(self.circle.x + self.circle.radius, self.circle.y + self.circle.radius, c="yellow", marker="x", linewidth=1)
-        axs.scatter(self.circle.x - self.circle.radius, self.circle.y + self.circle.radius, c="yellow", marker="x", linewidth=1)
-        axs.scatter(self.circle.x + self.circle.radius, self.circle.y - self.circle.radius, c="yellow", marker="x", linewidth=1)
-        axs.scatter(self.circle.x - self.circle.radius, self.circle.y - self.circle.radius, c="yellow", marker="x", linewidth=1)
-
-        
+        axs.scatter(
+            self.circle.x + self.circle.radius,
+            self.circle.y + self.circle.radius,
+            c="yellow",
+            marker="x",
+            linewidth=1,
+        )
+        axs.scatter(
+            self.circle.x - self.circle.radius,
+            self.circle.y + self.circle.radius,
+            c="yellow",
+            marker="x",
+            linewidth=1,
+        )
+        axs.scatter(
+            self.circle.x + self.circle.radius,
+            self.circle.y - self.circle.radius,
+            c="yellow",
+            marker="x",
+            linewidth=1,
+        )
+        axs.scatter(
+            self.circle.x - self.circle.radius,
+            self.circle.y - self.circle.radius,
+            c="yellow",
+            marker="x",
+            linewidth=1,
+        )
 
         # Save the figure to a buffer
         fig.canvas.draw()
@@ -239,6 +271,12 @@ class Eye:
             if value < 0
             else FarLowPointSide.ON_THE_LINE
         )
+
+    @property
+    def is_diseased(self) -> bool:
+        if self.mm_distance is None:
+            raise ValueError("mm_distance is not calculated yet.")
+        return self.mm_distance < DISEASED_THRESHOLD
 
     def close(self):
         """Release large arrays and references to help GC."""

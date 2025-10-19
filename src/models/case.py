@@ -4,7 +4,7 @@ from glob import glob
 from pathlib import Path
 from collections import defaultdict
 import gc
-from typing import Union
+from typing import Tuple, Union
 
 from tqdm import tqdm
 from matplotlib import pyplot as plt
@@ -15,14 +15,21 @@ from models.slice import Slice
 from models.rotation_correction import RotationCorrection
 from utils.dicom_utils import get_largest_dicom_series, convert_to_uint8
 
+TOP_K_EYES = int(os.getenv("TOP_K_EYES", "1"))
+
 
 class Case:
     def __init__(
-        self, path: str, rotation_correction: Union[RotationCorrection, None] = None
+        self,
+        path: str,
+        group_name: str,
+        name: str,
+        rotation_correction: Union[RotationCorrection, None] = None,
     ) -> None:
         self.path: str = path
         self.all_slices_path = self._get_all_image_paths()
-        self.group_name = Path(self.all_slices_path[0]).parts[-3]
+        self.group_name = group_name
+        self.name = name
         self.slices: list[Slice] = self._load_all_slices()
         self.pixel_spacing = self._get_pixel_spacing()
         self.rotation_correction = rotation_correction
@@ -89,9 +96,9 @@ class Case:
                     max_area_eye = eye
         return max_area_eye
 
-    def _top_k_eyes_sorted_by_area(self, eyes: list[Eye], side: EyeSide, TOP_K=5):
+    def _top_k_eyes_sorted_by_area(self, eyes: list[Eye], side: EyeSide, k: int):
         filtered_eyes = [eye for eye in eyes if eye.eye_side == side and eye.is_circle]
-        return sorted(filtered_eyes, key=lambda e: e.mask_area, reverse=True)[:TOP_K]
+        return sorted(filtered_eyes, key=lambda e: e.mask_area, reverse=True)[:k]
 
     def _find_longest_consecutive_green_sequence(self, slices: list[Slice]):
         max_length = 0
@@ -202,8 +209,12 @@ class Case:
             except Exception as e:
                 logging.error(f"Failed to process slide: {e}")
 
-        left_eyes_sorted = self._top_k_eyes_sorted_by_area(all_eyes, EyeSide.LEFT)
-        right_eyes_sorted = self._top_k_eyes_sorted_by_area(all_eyes, EyeSide.RIGHT)
+        left_eyes_sorted = self._top_k_eyes_sorted_by_area(
+            all_eyes, EyeSide.LEFT, TOP_K_EYES
+        )
+        right_eyes_sorted = self._top_k_eyes_sorted_by_area(
+            all_eyes, EyeSide.RIGHT, TOP_K_EYES
+        )
 
         for e in all_eyes:
             if e in left_eyes_sorted or e in right_eyes_sorted:
@@ -217,6 +228,109 @@ class Case:
         all_eyes = None
 
         return left_eyes_sorted, right_eyes_sorted
+
+    def best_eye(self, eyes: list[Eye]) -> Tuple[int | None, Eye | None]:
+        if not eyes:
+            return None, None
+
+        return 0, eyes[0]
+
+        # return min(enumerate(eyes), key=lambda e: e[1].mm_distance)
+
+    def save_results(
+        self,
+        left_eyes_sorted: list[Eye],
+        right_eyes_sorted: list[Eye],
+        best_left_eye_idx: int,
+        best_right_eye_idx: int,
+        results_path,
+    ):
+        metadata_file = (
+            Path(results_path) / self.group_name / self.name / "metadata.txt"
+        )
+        metadata_file.parent.mkdir(parents=True, exist_ok=True)
+
+        # Left Eye
+        metadata_file.write_text("LEFT EYE\n")
+
+        left_eye_result_path = ""
+        for idx, e in enumerate(left_eyes_sorted):
+            eye_result_path = os.path.join(
+                results_path,
+                self.group_name,
+                self.name,
+                f"Left_{idx}.png",
+            )
+            e.save_image(eye_result_path)
+            metadata_file.write_text(
+                metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
+            )
+
+            if idx == best_left_eye_idx:  # Best left eye
+                left_eye_result_path = eye_result_path
+
+            e.close()
+            del e
+
+        # Right Eye
+        metadata_file.write_text(metadata_file.read_text() + "\nRIGHT EYE\n")
+
+        right_eye_result_path = ""
+        for idx, e in enumerate(right_eyes_sorted):
+            eye_result_path = os.path.join(
+                results_path,
+                self.group_name,
+                self.name,
+                f"Right_{idx}.png",
+            )
+            e.save_image(eye_result_path)
+            metadata_file.write_text(
+                metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
+            )
+
+            if idx == best_right_eye_idx:  # Best right eye
+                right_eye_result_path = eye_result_path
+
+            e.close()
+            del e
+
+        return (
+            left_eye_result_path,
+            right_eye_result_path,
+        )
+
+    def retrieve_best_eyes_info(
+        self, left_eyes_sorted: list[Eye], right_eyes_sorted: list[Eye]
+    ):
+        best_left_eye_idx, best_left_eye = self.best_eye(left_eyes_sorted)
+        best_right_eye_idx, best_right_eye = self.best_eye(right_eyes_sorted)
+
+        return {
+            "best_left_eye_index": best_left_eye_idx,
+            "best_right_eye_index": best_right_eye_idx,
+            "best_left_eye_mm_distance": best_left_eye.mm_distance
+            if best_left_eye
+            else "",
+            "best_right_eye_mm_distance": best_right_eye.mm_distance
+            if best_right_eye
+            else "",
+            "best_left_eye_pixel_distance": best_left_eye.pixel_distance
+            if best_left_eye
+            else "",
+            "best_right_eye_pixel_distance": best_right_eye.pixel_distance
+            if best_right_eye
+            else "",
+            "best_left_eye_is_diseased": (
+                "True" if best_left_eye.is_diseased else "False"
+            )
+            if best_left_eye
+            else "",
+            "best_right_eye_is_diseased": (
+                "True" if best_right_eye.is_diseased else "False"
+            )
+            if best_right_eye
+            else "",
+        }
 
     def close(self):
         """Explicit cleanup: close contained Slice objects and remove large references."""
@@ -248,6 +362,7 @@ class Case:
             self.all_slices_path = None
             self.pixel_spacing = None
             self.group_name = None
+            self.name = None
             self.path = None
         finally:
             # Hint to GC (optional)
