@@ -60,7 +60,7 @@ class RotationCorrection:
         registration_method.SetInterpolator(sitk.sitkLinear)
         registration_method.SetOptimizerAsGradientDescent(
             learningRate=1.0,
-            numberOfIterations=100,
+            numberOfIterations=200,
             convergenceMinimumValue=1e-6,
             convergenceWindowSize=10,
         )
