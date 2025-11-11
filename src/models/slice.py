@@ -207,8 +207,8 @@ class Slice:
             for circle in circles[0, :]:
                 center_x, center_y, radius = circle
                 center = (center_x, center_y)
-                cv2.circle(src, center, 1, (0, 100, 100), 3)  # center
-                cv2.circle(src, center, radius, (255, 0, 255), 3)  # outline
+                cv2.circle(src, center, 2, (255, 255, 0), 5)  # center
+                cv2.circle(src, center, radius, (255, 255, 0), 3, cv2.LINE_AA)  # outline
 
             logging.info(f"Number of circles: {len(circles[0, :])}")
         return src, circles
@@ -546,6 +546,31 @@ class Slice:
             return float("inf")
         return length1 / length2
 
+    def create_image_opencv(self, img, eyes):
+        # Ensure image is 3-channel
+        result = cv2.cvtColor(img.copy(), cv2.COLOR_GRAY2BGR)
+        overlay = result.copy()
+
+        color = (0, 0, 255)  # red
+        colored_mask = np.zeros_like(result)
+
+        # Combine all eye masks into one boolean mask
+        combined_mask = np.zeros(result.shape[:2], dtype=bool)
+        for eye in eyes:
+            combined_mask |= eye.mask.astype(bool)  # combine masks
+
+        # Apply color to mask areas
+        colored_mask[combined_mask] = color
+
+        # Blend overlay
+        alpha = 0.5
+        overlay = cv2.addWeighted(overlay, 1 - alpha, colored_mask, alpha, 0)
+
+        # Apply blended result only where mask is True
+        result[combined_mask] = overlay[combined_mask]
+
+        return result
+
     def process(
         self,
         window_width,
@@ -585,6 +610,14 @@ class Slice:
         eye_region, circle_img, eyes = self._analyze_eye_region(
             eval_dict_regular, eval_dict_canny, img
         )
+
+        self._save_raw_slice(eye_region, "cropped")
+        self._save_raw_slice(circle_img, "hogh_circle")
+        
+        if eyes:
+            overlay = self.create_image_opencv(img, eyes)
+            self._save_raw_slice(overlay, "segmentation")
+
 
         eyes = self._analyze_and_annotate_eyes(
             img_draw, eyes, eval_dict_regular, pixel_spacing, show=show, axs=axs
