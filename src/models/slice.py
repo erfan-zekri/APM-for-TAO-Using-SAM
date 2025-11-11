@@ -3,6 +3,7 @@ import math
 import platform
 import os
 import gc
+from pathlib import Path
 
 import cv2
 from matplotlib import pyplot as plt
@@ -81,6 +82,17 @@ class Slice:
             return "Coronal"
         else:
             return "Sagittal"
+
+    def _save_raw_slice(self, img, path):
+        base = os.path.basename(self.img_path)
+        slice_num, _ = os.path.splitext(base)
+
+        path = f"results/paper/{path}"
+        path = Path(path)
+        path.mkdir(parents=True, exist_ok=True)
+        path = f"{str(path)}/{slice_num}.png"
+
+        cv2.imwrite(path, img)
 
     def _visualize(
         self,
@@ -497,6 +509,9 @@ class Slice:
         img_draw, eval_dict_regular = self._mark_bones(
             regular_thresh, img, "green", True
         )
+
+        self._save_raw_slice(img_draw, "with_green_triangle")
+
         img_draw, eval_dict_canny = self._mark_bones(
             canny_thresh, img_draw, "red", True, bone=eval_dict_regular["points"][0]
         )
@@ -559,6 +574,8 @@ class Slice:
             eval_dict_regular,
             eval_dict_canny,
         ) = self._apply_thresholds_and_mark_bones(img, window_width, window_level)
+
+        self._save_raw_slice(img, "with_rotation")
 
         ok, area_ratio = self._good_slice(eval_dict_regular, eval_dict_canny)
 
