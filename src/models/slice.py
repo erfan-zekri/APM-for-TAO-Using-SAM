@@ -304,8 +304,42 @@ class Slice:
             f"{eye.title} Eye Distance: {eye.pixel_distance} pixels, {eye.mm_distance} mm"
         )
 
+    def _draw_perpendecular_line(self, img, A, B, P):
+        AB = B - A
+        AP = P - A
+
+        # Projection of AP onto AB (scalar)
+        t = np.dot(AP, AB) / np.dot(AB, AB)
+
+        # Coordinates of projection point H (foot of perpendicular)
+        H = A + t * AB
+
+        H = H.astype(int)
+        P = P.astype(int)
+        A = A.astype(int)
+        B = B.astype(int)
+
+        # --------------------------------
+        # 2. Draw everything
+        # --------------------------------
+
+        # Draw main line AB (blue)
+        cv2.line(img, tuple(A), tuple(B), (0, 255, 0), 2)
+
+        # Draw point P (green)
+        cv2.circle(img, tuple(P), 3, (0, 255, 255), -1)
+
+        # Draw perpendicular line PH (red)
+        cv2.line(img, tuple(P), tuple(H), (0, 255, 255), 2)
+
+        # Draw the projected point H (red)
+        cv2.circle(img, tuple(H), 3, (0, 255, 255), -1)
+
+        return img
+
     def _analyze_and_annotate_eyes(
         self,
+        img_draw_green,
         img_draw,
         eyes: list[Eye],
         eval_dict_regular,
@@ -325,10 +359,19 @@ class Slice:
         for idx, eye in enumerate(eyes):
             eye.calculate_distance(pixel_spacing, horizontal_point1, horizontal_point2)
             eye.create_image(img_draw, horizontal_point1, horizontal_point2)
+
+            img_draw_green = self._draw_perpendecular_line(
+                img_draw_green,
+                np.array(horizontal_point1, dtype=float),
+                np.array(horizontal_point2, dtype=float),
+                np.array(eye.far_low_point, dtype=float),
+            )
             if show and axs:
                 self._point_line_distance_show(
                     img_draw, horizontal_point1, horizontal_point2, eye, axs[3, idx]
                 )
+
+        self._save_raw_slice(img_draw_green, "segmentation_with_perpendecular_line")
 
         return eyes
 
@@ -511,14 +554,18 @@ class Slice:
         img = self._apply_window_level(img, window_width, window_level)
         regular_thresh = self._regular_threshold(img)
         canny_thresh = self._canny_threshold(img)
-        img_draw, eval_dict_regular = self._mark_bones(
+        img_draw_green, eval_dict_regular = self._mark_bones(
             regular_thresh, img, "green", True
         )
 
-        self._save_raw_slice(img_draw, "with_green_triangle")
+        self._save_raw_slice(img_draw_green, "with_green_triangle")
 
         img_draw, eval_dict_canny = self._mark_bones(
-            canny_thresh, img_draw, "red", True, bone=eval_dict_regular["points"][0]
+            canny_thresh,
+            img_draw_green,
+            "red",
+            True,
+            bone=eval_dict_regular["points"][0],
         )
 
         return (
@@ -624,7 +671,13 @@ class Slice:
             self._save_raw_slice(overlay, "segmentation")
 
         eyes = self._analyze_and_annotate_eyes(
-            img_draw, eyes, eval_dict_regular, pixel_spacing, show=show, axs=axs
+            overlay,
+            img_draw,
+            eyes,
+            eval_dict_regular,
+            pixel_spacing,
+            show=show,
+            axs=axs,
         )
 
         if show:
