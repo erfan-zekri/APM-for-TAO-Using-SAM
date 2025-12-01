@@ -51,6 +51,12 @@ class Slice:
             raise ValueError("Ratio has not been calculated yet.")
         return self._ratio_is_fine(self.ratio)
 
+    @property
+    def slice_number(self):
+        base = os.path.basename(self.img_path)
+        slice_num, _ = os.path.splitext(base)
+        return slice_num
+
     def _get_orientation(self):
         orientation = self.dc.get("ImageOrientationPatient", None)
         if orientation is None:
@@ -84,13 +90,10 @@ class Slice:
             return "Sagittal"
 
     def _save_raw_slice(self, img, path):
-        base = os.path.basename(self.img_path)
-        slice_num, _ = os.path.splitext(base)
-
         path = f"results/paper/{path}"
         path = Path(path)
         path.mkdir(parents=True, exist_ok=True)
-        path = f"{str(path)}/{slice_num}.png"
+        path = f"{str(path)}/{self.slice_number}.png"
 
         cv2.imwrite(path, img)
 
@@ -208,7 +211,9 @@ class Slice:
                 center_x, center_y, radius = circle
                 center = (center_x, center_y)
                 cv2.circle(src, center, 2, (255, 255, 0), 5)  # center
-                cv2.circle(src, center, radius, (255, 255, 0), 3, cv2.LINE_AA)  # outline
+                cv2.circle(
+                    src, center, radius, (255, 255, 0), 3, cv2.LINE_AA
+                )  # outline
 
             logging.info(f"Number of circles: {len(circles[0, :])}")
         return src, circles
@@ -613,11 +618,10 @@ class Slice:
 
         self._save_raw_slice(eye_region, "cropped")
         self._save_raw_slice(circle_img, "hogh_circle")
-        
-        if eyes:
-            overlay = self.create_image_opencv(img, eyes)
-            self._save_raw_slice(overlay, "segmentation")
 
+        if eyes:
+            overlay = self.create_image_opencv(eye_region, eyes)
+            self._save_raw_slice(overlay, "segmentation")
 
         eyes = self._analyze_and_annotate_eyes(
             img_draw, eyes, eval_dict_regular, pixel_spacing, show=show, axs=axs
