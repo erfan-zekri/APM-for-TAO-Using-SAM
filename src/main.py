@@ -57,6 +57,8 @@ def main(root_path):
                 "Right Eye Result Path",
                 "Left Eye Ophthalmopathy",
                 "Right Eye Ophthalmopathy",
+                "Left Eye Slice Number",
+                "Right Eye Slice Number",
             ]
         )
         group_path = os.path.join(root_path, group_type)
@@ -108,6 +110,8 @@ def main(root_path):
                     right_eye_result_path,
                     best_eyes_info["best_left_eye_is_diseased"],
                     best_eyes_info["best_right_eye_is_diseased"],
+                    best_eyes_info["best_left_eye_slice_number"],
+                    best_eyes_info["best_right_eye_slice_number"]
                 ]
 
             except Exception as e:
