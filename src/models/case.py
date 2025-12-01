@@ -202,6 +202,8 @@ class Case:
         ):
             try:
                 eyes = slice.process(400, 20, self.pixel_spacing, show, self.group_name)
+                for eye in eyes:
+                    eye.slice_number = slice.slice_number
                 all_eyes.extend(eyes)
                 if show:
                     plt.waitforbuttonpress()
@@ -330,6 +332,8 @@ class Case:
             )
             if best_right_eye
             else "",
+            "best_left_eye_slice_number": best_left_eye.slice_number,
+            "best_right_eye_slice_number": best_right_eye.slice_number,
         }
 
     def close(self):
