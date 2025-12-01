@@ -41,6 +41,7 @@ class Eye:
         self.pixel_distance = None
         self.mm_distance: float
         self.image_data = None
+        self.slice_number: None | str = None
 
     def __del__(self):
         try:
