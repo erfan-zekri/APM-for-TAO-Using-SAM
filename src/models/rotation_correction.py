@@ -49,22 +49,22 @@ class RotationCorrection:
             fixed_image_thresholded,
             moving_image_thresholded,
             sitk.Euler3DTransform(),
-            sitk.CenteredTransformInitializerFilter.GEOMETRY,
+            sitk.CenteredTransformInitializerFilter.MOMENTS,
         )
 
         # Set up registration
         registration_method = sitk.ImageRegistrationMethod()
-        registration_method.SetMetricAsMattesMutualInformation(50)
+        registration_method.SetMetricAsMattesMutualInformation(100)
         registration_method.SetMetricSamplingStrategy(registration_method.RANDOM)
-        registration_method.SetMetricSamplingPercentage(0.01)
+        registration_method.SetMetricSamplingPercentage(0.1)
         registration_method.SetInterpolator(sitk.sitkLinear)
         registration_method.SetOptimizerAsGradientDescent(
-            learningRate=1.0,
-            numberOfIterations=100,
-            convergenceMinimumValue=1e-6,
-            convergenceWindowSize=10,
+            learningRate=0.5,
+            numberOfIterations=400,
+            convergenceMinimumValue=1e-7,
+            convergenceWindowSize=20,
         )
-        registration_method.SetOptimizerScalesFromPhysicalShift()
+        registration_method.SetOptimizerScalesFromJacobian()
         registration_method.SetShrinkFactorsPerLevel([4, 2, 1])
         registration_method.SetSmoothingSigmasPerLevel([2, 1, 0])
         registration_method.SmoothingSigmasAreSpecifiedInPhysicalUnitsOn()
