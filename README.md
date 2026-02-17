@@ -2,6 +2,9 @@
 
 [![Run on Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/yourusername/your-notebook-name)
 
+![System Architecture](images/visual_abstract.jpg)
+
+
 # Data Structure
 
 The input data is organized in the following tree structure:
