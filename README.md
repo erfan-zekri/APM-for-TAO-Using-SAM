@@ -1,4 +1,4 @@
-# TAO
+# Automated Proptosis Measurement for Thyroid-Associated Ophthalmopathy Using Segment Anything Model
 
 [![Run on Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/yourusername/your-notebook-name)
 
