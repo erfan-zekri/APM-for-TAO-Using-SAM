@@ -1,6 +1,7 @@
 # Automated Proptosis Measurement for Thyroid-Associated Ophthalmopathy Using Segment Anything Model
 
 [![Run on Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/eze1376/apm-for-tao-using-sam)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1WBP8fmAN_dGTSqndJLjvzzwmuVd7lyUf?usp=sharing)
 
 ![System Architecture](images/visual_abstract.jpg)
 
