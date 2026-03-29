@@ -225,3 +225,10 @@ In this structure:
 4. Select the scopes you need (for cloning, you typically need `repo`).
 5. Generate the token and copy it. Keep it secure as it will not be shown again.
 
+
+
+# License
+This project is licensed under the GNU Affero General Public License v3 (AGPL-3.0).
+
+Commercial use of this software requires compliance with the AGPL-3.0 license terms. 
+For alternative commercial licensing options, please contact the author.
