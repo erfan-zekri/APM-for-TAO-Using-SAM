@@ -30,6 +30,8 @@ This method requires no local installation and is strongly recommended for physi
 
 ### Procedure
 
+**(If the repository is public, skip steps 4, 5, and 6)**
+
 1. Sign in to your Kaggle account.
 2. Click **“Copy & Edit”** to create an editable version of the notebook.
 3. In the right-hand settings panel:
@@ -59,6 +61,8 @@ Google Colab provides a cloud-based Jupyter Notebook environment with optional G
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1WBP8fmAN_dGTSqndJLjvzzwmuVd7lyUf?usp=sharing)
 
 ### Procedure
+
+**(If the repository is public, skip steps 5, 6, and 7)**
 
 1. Sign in with your Google account.
 2. Navigate to **Runtime → Change runtime type**.
