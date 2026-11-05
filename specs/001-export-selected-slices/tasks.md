@@ -70,7 +70,7 @@ description: "Task list for Store Selected Slices and Best Eye Slice for Ground 
 
 ### Implementation for User Story 2
 
-- [ ] T007 [US2] Update `Case.save_results` in `src/models/case.py` to write `SELECTED SLICES: <comma-separated self.selected_slice_numbers>` at the top of `metadata.txt`, write `Best Slice: <slice_number | None>` under `LEFT EYE` and `RIGHT EYE`, and format each candidate line as `{idx} (Slice {e.slice_number}): {e.circle_score}` before calling `e.close()`
+- [X] T007 [US2] Update `Case.save_results` in `src/models/case.py` to write `SELECTED SLICES: <comma-separated self.selected_slice_numbers>` at the top of `metadata.txt`, write `Best Slice: <slice_number | None>` under `LEFT EYE` and `RIGHT EYE`, and format each candidate line as `{idx} (Slice {e.slice_number}): {e.circle_score}` before calling `e.close()`
 
 **Checkpoint**: At this point, User Stories 1 AND 2 work independently and both cohort CSV and per-case `metadata.txt` outputs satisfy `contracts/output-and-evaluation-contracts.md`.
 

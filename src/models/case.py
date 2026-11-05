@@ -255,8 +255,21 @@ class Case:
         )
         metadata_file.parent.mkdir(parents=True, exist_ok=True)
 
-        # Left Eye
-        metadata_file.write_text("LEFT EYE\n")
+        selected_slices_str = (
+            ", ".join(str(s) for s in self.selected_slice_numbers)
+            if self.selected_slice_numbers
+            else ""
+        )
+        metadata_lines = [f"SELECTED SLICES: {selected_slices_str}\n\nLEFT EYE\n"]
+
+        best_left_slice = (
+            left_eyes_sorted[best_left_eye_idx].slice_number
+            if best_left_eye_idx is not None
+            and 0 <= best_left_eye_idx < len(left_eyes_sorted)
+            and left_eyes_sorted[best_left_eye_idx].slice_number is not None
+            else "None"
+        )
+        metadata_lines.append(f"Best Slice: {best_left_slice}\n")
 
         left_eye_result_path = ""
         for idx, e in enumerate(left_eyes_sorted):
@@ -267,9 +280,7 @@ class Case:
                 f"Left_{idx}.png",
             )
             e.save_image(eye_result_path)
-            metadata_file.write_text(
-                metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
-            )
+            metadata_lines.append(f"{idx} (Slice {e.slice_number}): {e.circle_score}\n")
 
             if idx == best_left_eye_idx:  # Best left eye
                 left_eye_result_path = eye_result_path
@@ -278,7 +289,15 @@ class Case:
             del e
 
         # Right Eye
-        metadata_file.write_text(metadata_file.read_text() + "\nRIGHT EYE\n")
+        metadata_lines.append("\nRIGHT EYE\n")
+        best_right_slice = (
+            right_eyes_sorted[best_right_eye_idx].slice_number
+            if best_right_eye_idx is not None
+            and 0 <= best_right_eye_idx < len(right_eyes_sorted)
+            and right_eyes_sorted[best_right_eye_idx].slice_number is not None
+            else "None"
+        )
+        metadata_lines.append(f"Best Slice: {best_right_slice}\n")
 
         right_eye_result_path = ""
         for idx, e in enumerate(right_eyes_sorted):
@@ -289,15 +308,15 @@ class Case:
                 f"Right_{idx}.png",
             )
             e.save_image(eye_result_path)
-            metadata_file.write_text(
-                metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
-            )
+            metadata_lines.append(f"{idx} (Slice {e.slice_number}): {e.circle_score}\n")
 
             if idx == best_right_eye_idx:  # Best right eye
                 right_eye_result_path = eye_result_path
 
             e.close()
             del e
+
+        metadata_file.write_text("".join(metadata_lines))
 
         return (
             left_eye_result_path,
