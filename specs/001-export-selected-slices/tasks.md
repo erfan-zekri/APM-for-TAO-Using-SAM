@@ -29,7 +29,7 @@ description: "Task list for Store Selected Slices and Best Eye Slice for Ground 
 
 **Purpose**: Verify test and linting environment and prepare the `tests/` directory per implementation plan.
 
-- [ ] T001 Create `tests/` directory and `tests/__init__.py` for slice tracking and evaluation verification tests
+- [X] T001 Create `tests/` directory and `tests/__init__.py` for slice tracking and evaluation verification tests
 
 ---
 
