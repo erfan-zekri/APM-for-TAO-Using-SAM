@@ -25,12 +25,20 @@ class EyeSide(Enum):
 
 
 class Eye:
-    def __init__(self, circle: Circle, masks, confidences, eye_side: EyeSide) -> None:
+    def __init__(
+        self,
+        circle: Circle,
+        masks,
+        confidences,
+        eye_side: EyeSide,
+        slice_number: int | None = None,
+    ) -> None:
         self.CIRCLE_THRESHOLD = 0.8
 
         self.circle: Circle = circle
         self.confidences = confidences
         self.eye_side = eye_side
+        self.slice_number = slice_number
 
         self.title = "Right" if eye_side == EyeSide.RIGHT else "Left"
         self.mask = self._best_mask(masks)
@@ -283,6 +291,7 @@ class Eye:
         self.circle = None
         self.confidences = None
         self.eye_side = None
+        self.slice_number = None
         self.title = None
         self.mask = None
         self.mask_area = None

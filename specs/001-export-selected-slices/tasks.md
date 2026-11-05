@@ -39,7 +39,7 @@ description: "Task list for Store Selected Slices and Best Eye Slice for Ground 
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T002 [P] Update `Eye.__init__` to accept optional `slice_number: int | None = None` (`int | None`, default `None`, representing the source slice's DICOM `InstanceNumber`) and clear `self.slice_number = None` in `Eye.close()` in `src/models/eye.py`
+- [X] T002 [P] Update `Eye.__init__` to accept optional `slice_number: int | None = None` (`int | None`, default `None`, representing the source slice's DICOM `InstanceNumber`) and clear `self.slice_number = None` in `Eye.close()` in `src/models/eye.py`
 - [ ] T003 [P] Update `Slice._check_circles` to pass `slice_number=int(self.instance_number)` when instantiating each `Eye` candidate in `src/models/slice.py`
 - [ ] T004 Initialize `self.selected_slice_numbers: list[int] = []` in `Case.__init__`, populate `self.selected_slice_numbers = [int(s.instance_number) for s in selected_slices]` in `Case.process()`, and clear `self.selected_slice_numbers = None` in `Case.close()` in `src/models/case.py`
 
