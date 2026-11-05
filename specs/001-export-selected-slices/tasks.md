@@ -86,9 +86,9 @@ description: "Task list for Store Selected Slices and Best Eye Slice for Ground 
 
 ### Implementation for User Story 3
 
-- [ ] T008 [US3] Implement helper functions in `scripts/evaluate.py` to parse `"Selected Slices"` strings (supporting comma-separated integers like `"110, 111, 112"` and hyphen ranges like `"110-112"`) and compute Selected Slice Range Coverage metrics: whether `gt_slice` is covered in `Selected Slices`, Coverage / Recall (`TP / (TP + FN)`), Precision (case-level `TP / (TP + FP)` and mean range precision `1 / len(selected_slices)` when covered), F1 score, and list of uncovered cases
-- [ ] T009 [US3] Implement Best Eye Slice comparison helper in `scripts/evaluate.py` to compute exact slice match accuracy (`pred_slice == gt_slice`), numeric slice offset regression (`MAE`, `MSE`, `RMSE`), and missing slice cases
-- [ ] T010 [US3] Integrate Selected Slice Range Coverage and Best Eye Slice evaluation into `evaluate()` and `evaluate_all()` in `scripts/evaluate.py` for Right Eye (`right_selected_slice` vs `Right Eye Slice Number` & `Selected Slices`), Left Eye (`left_selected_slice` vs `Left Eye Slice Number` & `Selected Slices`), and Combined eyes when the columns exist in ground truth and predicted files
+- [X] T008 [US3] Implement helper functions in `scripts/evaluate.py` to parse `"Selected Slices"` strings (supporting comma-separated integers like `"110, 111, 112"` and hyphen ranges like `"110-112"`) and compute Selected Slice Range Coverage metrics: whether `gt_slice` is covered in `Selected Slices`, Coverage / Recall (`TP / (TP + FN)`), Precision (case-level `TP / (TP + FP)` and mean range precision `1 / len(selected_slices)` when covered), F1 score, and list of uncovered cases
+- [X] T009 [US3] Implement Best Eye Slice comparison helper in `scripts/evaluate.py` to compute exact slice match accuracy (`pred_slice == gt_slice`), numeric slice offset regression (`MAE`, `MSE`, `RMSE`), and missing slice cases
+- [X] T010 [US3] Integrate Selected Slice Range Coverage and Best Eye Slice evaluation into `evaluate()` and `evaluate_all()` in `scripts/evaluate.py` for Right Eye (`right_selected_slice` vs `Right Eye Slice Number` & `Selected Slices`), Left Eye (`left_selected_slice` vs `Left Eye Slice Number` & `Selected Slices`), and Combined eyes when the columns exist in ground truth and predicted files
 
 **Checkpoint**: All user stories (US1, US2, US3) are now independently functional.
 

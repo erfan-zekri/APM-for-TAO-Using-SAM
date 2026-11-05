@@ -1,6 +1,7 @@
 import argparse
 from pathlib import Path
 import sys
+import re
 
 import pandas as pd
 import numpy as np
@@ -13,6 +14,186 @@ from sklearn.metrics import (
     f1_score,
     confusion_matrix,
 )
+
+
+def parse_selected_slices_string(raw_val) -> set[int]:
+    """Parse comma-separated and/or hyphen-range slice numbers into a set of integers."""
+    if raw_val is None or pd.isna(raw_val):
+        return set()
+    val_str = str(raw_val).strip()
+    if not val_str:
+        return set()
+
+    result = set()
+    # Split by commas or semicolons
+    parts = re.split(r"[,;]+", val_str)
+    for part in parts:
+        part = part.strip()
+        if not part:
+            continue
+        # Check range pattern: e.g. 110-115
+        range_match = re.match(r"^(\d+)\s*-\s*(\d+)$", part)
+        if range_match:
+            start_num, end_num = int(range_match.group(1)), int(range_match.group(2))
+            step = 1 if start_num <= end_num else -1
+            result.update(range(start_num, end_num + step, step))
+        else:
+            try:
+                result.add(int(float(part)))
+            except ValueError:
+                continue
+    return result
+
+
+def evaluate_selected_slice_range(
+    gt_slices: pd.Series, selected_slices_series: pd.Series, cases: pd.Series
+):
+    """
+    Evaluate Selected Slice Range Coverage of expert ground truth slices.
+
+    Metrics computed:
+    - Coverage / Recall: TP / (TP + FN), where TP = cases where gt_slice in selected_slices,
+      FN = valid gt cases where gt_slice NOT in selected_slices.
+    - Case-level Precision: TP / (TP + FP), where FP = cases with non-empty selected_slices
+      that failed to cover gt_slice.
+    - Mean Range Precision: average of (1 / len(selected_slices)) for covered cases, 0 otherwise.
+    - F1 Score: 2 * (Precision * Recall) / (Precision + Recall)
+    - Uncovered cases list.
+    """
+    valid_mask = []
+    covered_mask = []
+    uncovered_cases = []
+    range_precisions = []
+
+    for gt_val, sel_val, case_name in zip(gt_slices, selected_slices_series, cases):
+        if pd.isna(gt_val) or str(gt_val).strip() == "" or str(gt_val).strip().lower() == "nan":
+            valid_mask.append(False)
+            continue
+
+        try:
+            gt_slice = int(float(gt_val))
+        except (ValueError, TypeError):
+            valid_mask.append(False)
+            continue
+
+        valid_mask.append(True)
+        sel_set = parse_selected_slices_string(sel_val)
+        is_covered = gt_slice in sel_set
+        covered_mask.append(is_covered)
+
+        if is_covered:
+            range_precisions.append(1.0 / len(sel_set) if len(sel_set) > 0 else 0.0)
+        else:
+            uncovered_cases.append(case_name)
+            range_precisions.append(0.0)
+
+    total_valid = sum(valid_mask)
+    if total_valid == 0:
+        return None
+
+    tp = sum(covered_mask)
+    fn = total_valid - tp
+    # FP is any case where selected slices were predicted but did not cover GT
+    fp = fn
+
+    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    f1 = (
+        2 * (precision * recall) / (precision + recall)
+        if (precision + recall) > 0
+        else 0.0
+    )
+    mean_range_precision = float(np.mean(range_precisions)) if range_precisions else 0.0
+
+    print("  Selected Slice Range Coverage:")
+    print(f"    Coverage (Recall)   : {recall:.4f} ({tp}/{total_valid})")
+    print(f"    Case-level Precision: {precision:.4f}")
+    print(f"    Mean Range Precision: {mean_range_precision:.4f}")
+    print(f"    F1 Score            : {f1:.4f}")
+    if uncovered_cases:
+        print(f"    Uncovered Cases ({len(uncovered_cases)}): {uncovered_cases}")
+
+    return {
+        "total_valid": total_valid,
+        "tp": tp,
+        "fn": fn,
+        "fp": fp,
+        "recall": recall,
+        "precision": precision,
+        "f1": f1,
+        "mean_range_precision": mean_range_precision,
+        "uncovered_cases": uncovered_cases,
+    }
+
+
+def evaluate_best_eye_slice(
+    gt_slices: pd.Series, pred_slices: pd.Series, cases: pd.Series
+):
+    """
+    Evaluate Best Eye Slice exact match accuracy and numeric offset regression (MAE, MSE, RMSE).
+    """
+    clean_gt = []
+    clean_pred = []
+    clean_cases = []
+    missing_cases = []
+
+    for gt_val, pred_val, case_name in zip(gt_slices, pred_slices, cases):
+        is_gt_valid = not (
+            pd.isna(gt_val)
+            or str(gt_val).strip() == ""
+            or str(gt_val).strip().lower() == "nan"
+        )
+        is_pred_valid = not (
+            pd.isna(pred_val)
+            or str(pred_val).strip() == ""
+            or str(pred_val).strip().lower() == "nan"
+        )
+
+        if not is_gt_valid or not is_pred_valid:
+            if is_gt_valid or is_pred_valid:
+                missing_cases.append(case_name)
+            continue
+
+        try:
+            gt_num = float(gt_val)
+            pred_num = float(pred_val)
+            clean_gt.append(gt_num)
+            clean_pred.append(pred_num)
+            clean_cases.append(case_name)
+        except (ValueError, TypeError):
+            missing_cases.append(case_name)
+            continue
+
+    if not clean_gt:
+        return None
+
+    clean_gt_arr = np.array(clean_gt)
+    clean_pred_arr = np.array(clean_pred)
+
+    exact_matches = clean_gt_arr == clean_pred_arr
+    exact_accuracy = float(np.mean(exact_matches))
+
+    mae = mean_absolute_error(clean_gt_arr, clean_pred_arr)
+    mse = mean_squared_error(clean_gt_arr, clean_pred_arr)
+    rmse = float(np.sqrt(mse))
+
+    print("  Best Eye Slice Accuracy & Offset:")
+    print(f"    Exact Match Accuracy: {exact_accuracy:.4f} ({sum(exact_matches)}/{len(clean_gt)})")
+    print(f"    Slice Offset MAE    : {mae:.4f}")
+    print(f"    Slice Offset MSE    : {mse:.4f}")
+    print(f"    Slice Offset RMSE   : {rmse:.4f}")
+    if missing_cases:
+        print(f"    Missing Slice Cases : {missing_cases}")
+
+    return {
+        "exact_accuracy": exact_accuracy,
+        "mae": mae,
+        "mse": mse,
+        "rmse": rmse,
+        "clean_gt": clean_gt_arr,
+        "clean_pred": clean_pred_arr,
+        "missing_cases": missing_cases,
+    }
 
 
 def normalize_to_bool(df: pd.Series) -> pd.Series:
@@ -108,6 +289,51 @@ def evaluate(predicted_path: Path, ground_truth_path: Path):
     print("\nLeft Eye Evaluation:")
     evaluate_eye_classification(gt_left_eye, pred_left_eye)
 
+    # Slice evaluation if slice columns are present
+    cases_series = pred_df["Case"] if "Case" in pred_df.columns else pd.Series(range(len(pred_df)))
+    has_rt_gt_slice = "right_selected_slice" in gt_df.columns
+    has_lt_gt_slice = "left_selected_slice" in gt_df.columns
+    has_rt_pred_slice = "Right Eye Slice Number" in pred_df.columns
+    has_lt_pred_slice = "Left Eye Slice Number" in pred_df.columns
+    has_sel_slices = "Selected Slices" in pred_df.columns
+
+    if (has_rt_gt_slice and (has_rt_pred_slice or has_sel_slices)) or (
+        has_lt_gt_slice and (has_lt_pred_slice or has_sel_slices)
+    ):
+        print("\n===============================")
+        print("Slice Selection Evaluation:")
+        print("===============================")
+
+        if has_rt_gt_slice:
+            print("Right Eye Slices:")
+            if has_rt_pred_slice:
+                evaluate_best_eye_slice(
+                    gt_df["right_selected_slice"],
+                    pred_df["Right Eye Slice Number"],
+                    cases_series,
+                )
+            if has_sel_slices:
+                evaluate_selected_slice_range(
+                    gt_df["right_selected_slice"],
+                    pred_df["Selected Slices"],
+                    cases_series,
+                )
+
+        if has_lt_gt_slice:
+            print("\nLeft Eye Slices:")
+            if has_lt_pred_slice:
+                evaluate_best_eye_slice(
+                    gt_df["left_selected_slice"],
+                    pred_df["Left Eye Slice Number"],
+                    cases_series,
+                )
+            if has_sel_slices:
+                evaluate_selected_slice_range(
+                    gt_df["left_selected_slice"],
+                    pred_df["Selected Slices"],
+                    cases_series,
+                )
+
 
 def print_reports(no_values, fn_idx, fp_idx, df, mae, mse, rmse):
     print("No values:")
@@ -201,6 +427,81 @@ def evaluate_all(
     no_values, (fn_idx, fp_idx) = evaluate_eye_classification(all_gt_eye, all_pred_eye)
     mae, mse, rmse = evaluate_eye_regression(all_gt_distance, all_pred_distance)
     print_reports(no_values, fn_idx, fp_idx, all_pred_df, mae, mse, rmse)
+
+    # Slice evaluation across cohorts
+    cases_series = (
+        all_pred_df["Case"]
+        if "Case" in all_pred_df.columns
+        else pd.Series(range(len(all_pred_df)))
+    )
+    has_rt_gt_slice = "right_selected_slice" in all_gt_df.columns
+    has_lt_gt_slice = "left_selected_slice" in all_gt_df.columns
+    has_rt_pred_slice = "Right Eye Slice Number" in all_pred_df.columns
+    has_lt_pred_slice = "Left Eye Slice Number" in all_pred_df.columns
+    has_sel_slices = "Selected Slices" in all_pred_df.columns
+
+    if (has_rt_gt_slice and (has_rt_pred_slice or has_sel_slices)) or (
+        has_lt_gt_slice and (has_lt_pred_slice or has_sel_slices)
+    ):
+        print("\n===============================")
+        print("Slice Selection Evaluation (Diseased & Healthy):")
+        print("===============================")
+
+        if has_rt_gt_slice:
+            print("Right Eye Slices:")
+            if has_rt_pred_slice:
+                evaluate_best_eye_slice(
+                    all_gt_df["right_selected_slice"],
+                    all_pred_df["Right Eye Slice Number"],
+                    cases_series,
+                )
+            if has_sel_slices:
+                evaluate_selected_slice_range(
+                    all_gt_df["right_selected_slice"],
+                    all_pred_df["Selected Slices"],
+                    cases_series,
+                )
+
+        if has_lt_gt_slice:
+            print("\nLeft Eye Slices:")
+            if has_lt_pred_slice:
+                evaluate_best_eye_slice(
+                    all_gt_df["left_selected_slice"],
+                    all_pred_df["Left Eye Slice Number"],
+                    cases_series,
+                )
+            if has_sel_slices:
+                evaluate_selected_slice_range(
+                    all_gt_df["left_selected_slice"],
+                    all_pred_df["Selected Slices"],
+                    cases_series,
+                )
+
+        # Combined eye slice evaluation
+        if has_rt_gt_slice and has_lt_gt_slice:
+            print("\nCombined Eyes Slices:")
+            combined_gt = pd.concat(
+                [all_gt_df["left_selected_slice"], all_gt_df["right_selected_slice"]],
+                ignore_index=True,
+            )
+            combined_cases = pd.concat([cases_series, cases_series], ignore_index=True)
+
+            if has_rt_pred_slice and has_lt_pred_slice:
+                combined_pred = pd.concat(
+                    [
+                        all_pred_df["Left Eye Slice Number"],
+                        all_pred_df["Right Eye Slice Number"],
+                    ],
+                    ignore_index=True,
+                )
+                evaluate_best_eye_slice(combined_gt, combined_pred, combined_cases)
+
+            if has_sel_slices:
+                combined_sel = pd.concat(
+                    [all_pred_df["Selected Slices"], all_pred_df["Selected Slices"]],
+                    ignore_index=True,
+                )
+                evaluate_selected_slice_range(combined_gt, combined_sel, combined_cases)
 
 
 if __name__ == "__main__":
