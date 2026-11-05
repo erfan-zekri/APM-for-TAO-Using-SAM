@@ -55,7 +55,7 @@ description: "Task list for Store Selected Slices and Best Eye Slice for Ground 
 
 ### Implementation for User Story 1
 
-- [ ] T005 [US1] Extend `Case.retrieve_best_eyes_info` in `src/models/case.py` to return `"best_left_eye_slice_number"` (`best_left_eye.slice_number` if `best_left_eye` and `best_left_eye.slice_number is not None` else `""`), `"best_right_eye_slice_number"` (`best_right_eye.slice_number` if `best_right_eye` and `best_right_eye.slice_number is not None` else `""`), and `"selected_slices"` (comma-separated string of `self.selected_slice_numbers`, e.g., `"110, 111, 112"`, or `""` if empty)
+- [X] T005 [US1] Extend `Case.retrieve_best_eyes_info` in `src/models/case.py` to return `"best_left_eye_slice_number"` (`best_left_eye.slice_number` if `best_left_eye` and `best_left_eye.slice_number is not None` else `""`), `"best_right_eye_slice_number"` (`best_right_eye.slice_number` if `best_right_eye` and `best_right_eye.slice_number is not None` else `""`), and `"selected_slices"` (comma-separated string of `self.selected_slice_numbers`, e.g., `"110, 111, 112"`, or `""` if empty)
 - [ ] T006 [US1] Update cohort summary DataFrame columns and row assignment in `src/main.py` to append `"Left Eye Slice Number"`, `"Right Eye Slice Number"`, and `"Selected Slices"` (in exact contract order 10, 11, 12) populated from `best_eyes_info`
 
 **Checkpoint**: At this point, User Story 1 is fully functional and testable independently — `{RESULTS_PATH}/{group_type}.csv` records both the selected slices for processing and the best left/right eye slice numbers.

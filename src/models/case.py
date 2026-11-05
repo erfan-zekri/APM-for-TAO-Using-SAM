@@ -335,6 +335,21 @@ class Case:
             )
             if best_right_eye
             else "",
+            "best_left_eye_slice_number": (
+                best_left_eye.slice_number
+                if best_left_eye and best_left_eye.slice_number is not None
+                else ""
+            ),
+            "best_right_eye_slice_number": (
+                best_right_eye.slice_number
+                if best_right_eye and best_right_eye.slice_number is not None
+                else ""
+            ),
+            "selected_slices": (
+                ", ".join(str(s) for s in self.selected_slice_numbers)
+                if self.selected_slice_numbers
+                else ""
+            ),
         }
 
     def close(self):
