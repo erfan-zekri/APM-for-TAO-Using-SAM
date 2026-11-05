@@ -252,6 +252,7 @@ class Slice:
                     masks,
                     confidences,
                     EyeSide.RIGHT if circle[0] < img_width / 2 else EyeSide.LEFT,
+                    slice_number=int(self.instance_number),
                 )
             )
 
