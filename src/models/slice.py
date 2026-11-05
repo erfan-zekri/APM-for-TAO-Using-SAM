@@ -463,17 +463,17 @@ class Slice:
             )
 
             # Calculate angle between the lines
-            vector_left = (left_point[0] - top_point[0], left_point[1] - top_point[1])
-            vector_right = (
-                right_point[0] - top_point[0],
-                right_point[1] - top_point[1],
-            )
+            # vector_left = (left_point[0] - top_point[0], left_point[1] - top_point[1])
+            # vector_right = (
+            #     right_point[0] - top_point[0],
+            #     right_point[1] - top_point[1],
+            # )
 
-            dot_product = (vector_left[0] * vector_right[0]) + (
-                vector_left[1] * vector_right[1]
-            )
-            magnitude_left = math.sqrt(vector_left[0] ** 2 + vector_left[1] ** 2)
-            magnitude_right = math.sqrt(vector_right[0] ** 2 + vector_right[1] ** 2)
+            # dot_product = (vector_left[0] * vector_right[0]) + (
+            #     vector_left[1] * vector_right[1]
+            # )
+            # magnitude_left = math.sqrt(vector_left[0] ** 2 + vector_left[1] ** 2)
+            # magnitude_right = math.sqrt(vector_right[0] ** 2 + vector_right[1] ** 2)
 
             #         if magnitude_left != 0 and magnitude_right != 0:
             #             cos_angle = dot_product / (magnitude_left * magnitude_right)

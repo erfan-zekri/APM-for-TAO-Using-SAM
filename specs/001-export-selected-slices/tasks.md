@@ -98,8 +98,8 @@ description: "Task list for Store Selected Slices and Best Eye Slice for Ground 
 
 **Purpose**: End-to-end verification tests, memory lifecycle checks, and code style compliance across all modified files.
 
-- [ ] T011 [P] Create unit and integration tests in `tests/test_slice_tracking_and_eval.py` covering `Eye.slice_number` propagation and `.close()`, `Case.selected_slice_numbers` and `Case.save_results()` metadata format, `Case.retrieve_best_eyes_info()`, and `scripts/evaluate.py` slice comparison (Selected Slice Range Coverage/Recall/Precision/F1 and Best Eye Slice exact match + MAE/MSE/RMSE, with and without `left_selected_slice`/`right_selected_slice`)
-- [ ] T012 Run `pytest` and `flake8 src/ scripts/ tests/` to verify all tests pass and code adheres to `.flake8` rules
+- [X] T011 [P] Create unit and integration tests in `tests/test_slice_tracking_and_eval.py` covering `Eye.slice_number` propagation and `.close()`, `Case.selected_slice_numbers` and `Case.save_results()` metadata format, `Case.retrieve_best_eyes_info()`, and `scripts/evaluate.py` slice comparison (Selected Slice Range Coverage/Recall/Precision/F1 and Best Eye Slice exact match + MAE/MSE/RMSE, with and without `left_selected_slice`/`right_selected_slice`)
+- [X] T012 Run `pytest` and `flake8 src/ scripts/ tests/` to verify all tests pass and code adheres to `.flake8` rules
 
 ---
 

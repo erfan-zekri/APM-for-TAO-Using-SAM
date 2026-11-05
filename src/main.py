@@ -3,7 +3,6 @@ import os
 import gc
 import tracemalloc
 import psutil
-from pathlib import Path
 
 import pandas as pd
 from models.case import Case
