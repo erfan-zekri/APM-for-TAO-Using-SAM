@@ -33,6 +33,7 @@ class Case:
         self.slices: list[Slice] = self._load_all_slices()
         self.pixel_spacing = self._get_pixel_spacing()
         self.rotation_correction = rotation_correction
+        self.selected_slice_numbers: Union[list[int], None] = []
 
     def __del__(self):
         # Best-effort cleanup on garbage collection. Avoid raising exceptions here.
@@ -194,6 +195,10 @@ class Case:
         if not selected_slices:
             logging.warning("No green images to display.")
             raise ValueError("No green images to display.")
+
+        self.selected_slice_numbers = [
+            int(slice.instance_number) for slice in selected_slices
+        ]
 
         slides_count = len(selected_slices)
         all_eyes = []
@@ -364,6 +369,7 @@ class Case:
             self.group_name = None
             self.name = None
             self.path = None
+            self.selected_slice_numbers = None
         finally:
             # Hint to GC (optional)
             try:
