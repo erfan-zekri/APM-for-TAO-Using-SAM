@@ -2,6 +2,13 @@ import logging
 import os
 import gc
 import tracemalloc
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Ensure .env is loaded before reading environment variables
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(_PROJECT_ROOT / ".env")
+
 import psutil
 
 import pandas as pd
