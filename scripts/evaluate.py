@@ -227,9 +227,13 @@ def error_indexes(y_true, y_pred, mask):
 
 
 def evaluate_eye_regression(y_true, y_pred):
-    mask = [(not np.isnan(a)) and (not np.isnan(b)) for a, b in zip(y_true, y_pred)]
-    y_true_clean = y_true[mask]
-    y_pred_clean = y_pred[mask]
+    # Ensure numeric conversion
+    y_true_num = pd.to_numeric(y_true, errors="coerce")
+    y_pred_num = pd.to_numeric(y_pred, errors="coerce")
+
+    mask = (~y_true_num.isna()) & (~y_pred_num.isna())
+    y_true_clean = y_true_num[mask]
+    y_pred_clean = y_pred_num[mask]
 
     # MAE
     mae = mean_absolute_error(y_true_clean, y_pred_clean)
@@ -266,14 +270,61 @@ def evaluate_eye_classification(y_true, y_pred):
     return mask, error_indexes(y_true, y_pred, mask)
 
 
+def load_ground_truth(file_path: Path) -> pd.DataFrame:
+    """Load ground truth file (supporting both CSV and Excel) and normalize column names."""
+    path_str = str(file_path).lower()
+    if path_str.endswith(".csv"):
+        df = pd.read_csv(file_path)
+    elif path_str.endswith((".xlsx", ".xls")):
+        df = pd.read_excel(file_path)
+    else:
+        # Fallback: try excel first, then csv
+        try:
+            df = pd.read_excel(file_path)
+        except Exception:
+            df = pd.read_csv(file_path)
+
+    # Normalize column names: replace underscores with spaces for known keys
+    rename_map = {
+        "L_proptosis": "L proptosis",
+        "R_proptosis": "R proptosis",
+        "L_mm_distance": "L mm distance",
+        "R_mm_distance": "R mm distance",
+        "Patient_name": "Patient name",
+    }
+    df = df.rename(columns={k: v for k, v in rename_map.items() if k in df.columns})
+    return df
+
+
 def evaluate(predicted_path: Path, ground_truth_path: Path):
     # Load files
     try:
         pred_df = pd.read_csv(predicted_path)
-        gt_df = pd.read_excel(ground_truth_path)
+        gt_df = load_ground_truth(ground_truth_path)
     except Exception as e:
         print(f"❌ Error reading files: {e}")
         sys.exit(1)
+
+    # Align predictions and ground truth if case identifiers match
+    pred_case_col = "Case" if "Case" in pred_df.columns else pred_df.columns[0]
+    gt_case_col = (
+        "Patient name"
+        if "Patient name" in gt_df.columns
+        else ("Patient_name" if "Patient_name" in gt_df.columns else gt_df.columns[0])
+    )
+
+    def norm_key(s):
+        return s.astype(str).str.replace(r"[^a-zA-Z0-9]", "", regex=True).str.lower()
+
+    pred_copy = pred_df.copy()
+    gt_copy = gt_df.copy()
+    pred_copy["_norm_key"] = norm_key(pred_copy[pred_case_col])
+    gt_copy["_norm_key"] = norm_key(gt_copy[gt_case_col])
+
+    merged = pd.merge(pred_copy, gt_copy, on="_norm_key", suffixes=("_pred", "_gt"))
+    if len(merged) > 0:
+        pred_df = merged[[c for c in pred_copy.columns if c != "_norm_key"]].reset_index(drop=True)
+        gt_df = merged[[c for c in gt_copy.columns if c != "_norm_key"]].reset_index(drop=True)
 
     pred_right_eye = normalize_to_bool(pred_df.loc[:, "Right Eye Ophthalmopathy"])
     gt_right_eye = normalize_to_bool(gt_df.loc[:, "R proptosis"])
@@ -358,12 +409,40 @@ def evaluate_all(
     # Load files
     try:
         diseased_pred_df = pd.read_csv(diseased_predicted_path)
-        diseased_gt_df = pd.read_excel(diseased_ground_truth_path)
+        diseased_gt_df = load_ground_truth(diseased_ground_truth_path)
         healthy_pred_df = pd.read_csv(healthy_predicted_path)
-        healthy_gt_df = pd.read_excel(healthy_ground_truth_path)
+        healthy_gt_df = load_ground_truth(healthy_ground_truth_path)
     except Exception as e:
         print(f"❌ Error reading files: {e}")
         sys.exit(1)
+
+    def align_pred_and_gt(pred_df: pd.DataFrame, gt_df: pd.DataFrame):
+        """Align predicted and ground truth DataFrames on patient/case name."""
+        pred_case_col = "Case" if "Case" in pred_df.columns else pred_df.columns[0]
+        gt_case_col = (
+            "Patient name"
+            if "Patient name" in gt_df.columns
+            else ("Patient_name" if "Patient_name" in gt_df.columns else gt_df.columns[0])
+        )
+
+        def norm_key(s):
+            return s.astype(str).str.replace(r"[^a-zA-Z0-9]", "", regex=True).str.lower()
+
+        pred_copy = pred_df.copy()
+        gt_copy = gt_df.copy()
+        pred_copy["_norm_key"] = norm_key(pred_copy[pred_case_col])
+        gt_copy["_norm_key"] = norm_key(gt_copy[gt_case_col])
+
+        # Merge on normalized key if matches exist
+        merged = pd.merge(pred_copy, gt_copy, on="_norm_key", suffixes=("_pred", "_gt"))
+        if len(merged) > 0:
+            aligned_pred = merged[[c for c in pred_copy.columns if c != "_norm_key"]]
+            aligned_gt = merged[[c for c in gt_copy.columns if c != "_norm_key"]]
+            return aligned_pred.reset_index(drop=True), aligned_gt.reset_index(drop=True)
+        return pred_df.reset_index(drop=True), gt_df.reset_index(drop=True)
+
+    diseased_pred_df, diseased_gt_df = align_pred_and_gt(diseased_pred_df, diseased_gt_df)
+    healthy_pred_df, healthy_gt_df = align_pred_and_gt(healthy_pred_df, healthy_gt_df)
 
     all_pred_df = pd.concat([diseased_pred_df, healthy_pred_df], ignore_index=True)
     all_gt_df = pd.concat([diseased_gt_df, healthy_gt_df], ignore_index=True)
