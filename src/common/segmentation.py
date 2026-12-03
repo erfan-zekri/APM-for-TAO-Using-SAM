@@ -143,14 +143,37 @@ def sam_segment_manual_point(img, points: np.array, labels: np.array, ax=None):
         multimask_output=True,
     )
 
-    if ax is None:
-        return masks, scores
+    if ax is not None:
+        for i, (mask, score) in enumerate(zip(masks[:1], scores[:1])):
+            ax.imshow(img)
+            show_mask(mask, ax)
+            show_points(points, labels, ax)
+            ax.set_title(f"SAM (Manual-Point)-> Mask {i + 1}, Score: {score:.3f}")
 
-    for i, (mask, score) in enumerate(zip(masks, scores)):
-        plt.figure(figsize=(10, 10))
-        plt.imshow(img)
-        show_mask(mask, plt.gca())
-        show_points(points, labels, plt.gca())
-        plt.title(f"Mask {i+1}, Score: {score:.3f}", fontsize=18)
-        plt.axis("off")
-        plt.show()
+    return masks, scores
+
+
+def show_box(box, ax):
+    x0, y0 = box[0], box[1]
+    w, h = box[2] - box[0], box[3] - box[1]
+    ax.add_patch(
+        plt.Rectangle((x0, y0), w, h, edgecolor="green", facecolor=(0, 0, 0, 0), lw=2)
+    )
+
+
+def sam_segment_manual_points_rectangle(img, points, labels, boxes, ax):
+    _ensure_initialized()
+    img = cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
+    predictor.set_image(img)
+    masks, _, _ = predictor.predict(
+        point_coords=points,
+        point_labels=labels,
+        box=boxes,
+        multimask_output=False,
+    )
+    ax.imshow(img)
+    show_mask(masks[0], ax)
+    show_box(boxes, ax)
+    if points is not None:
+        show_points(points, labels, ax)
+    ax.set_title("SAM (Manual-Rectangle)")
