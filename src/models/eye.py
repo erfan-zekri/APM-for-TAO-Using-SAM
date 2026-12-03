@@ -8,9 +8,8 @@ import numpy as np
 import cv2
 
 from common.functions import calculate_circle_score
+from config.schema import ClassificationConfig, SegmentationConfig
 from models.circle import Circle
-
-DISEASED_THRESHOLD = int(os.getenv("DISEASED_THRESHOLD", "5"))
 
 
 class FarLowPointSide(Enum):
@@ -32,8 +31,12 @@ class Eye:
         confidences,
         eye_side: EyeSide,
         slice_number: int | None = None,
+        segmentation_config: SegmentationConfig | None = None,
+        classification_config: ClassificationConfig | None = None,
     ) -> None:
-        self.CIRCLE_THRESHOLD = 0.8
+        self.segmentation_config = segmentation_config or SegmentationConfig()
+        self.classification_config = classification_config or ClassificationConfig()
+        self.CIRCLE_THRESHOLD = self.segmentation_config.circle_score_threshold
 
         self.circle: Circle = circle
         self.confidences = confidences
@@ -284,7 +287,7 @@ class Eye:
     def is_diseased(self) -> bool:
         if self.mm_distance is None:
             raise ValueError("mm_distance is not calculated yet.")
-        return self.mm_distance < DISEASED_THRESHOLD
+        return self.mm_distance < self.classification_config.diseased_threshold_mm
 
     def close(self):
         """Release large arrays and references to help GC."""

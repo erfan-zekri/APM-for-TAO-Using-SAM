@@ -1,31 +1,42 @@
-import os
 import logging
+import os
+from pathlib import Path
 
 import SimpleITK as sitk
 
+from config.schema import RotationCorrectionConfig
 from utils.dicom_utils import get_largest_dicom_series
 
 
 class RotationCorrection:
-    def __init__(self):
-        correction_source_path = os.getenv("CORRECTION_SOURCE_PATH")
+    def __init__(
+        self,
+        config: RotationCorrectionConfig | None = None,
+        correction_source_path: str | Path | None = None,
+    ):
+        self.config = config or RotationCorrectionConfig()
+        resolved_source = (
+            str(correction_source_path)
+            if correction_source_path is not None
+            else os.getenv("CORRECTION_SOURCE_PATH")
+        )
 
-        if not correction_source_path:
+        if not resolved_source:
             logging.error("Variable CORRECTION_SOURCE_PATH not set!")
             raise Exception("Variable CORRECTION_SOURCE_PATH not set!")
 
-        self.correction_source, _, _ = get_largest_dicom_series(correction_source_path)
+        self.correction_source, _, _ = get_largest_dicom_series(resolved_source)
 
     def correct(self, patient_img_path: str, save=False):
         moving_image, _, best_series_file_names = get_largest_dicom_series(
             patient_img_path
         )
 
-        # Threshold to only include values above 150 (for bones/landmarks) up to 3000 (max bone intensity)
-        threshold_value = 150
-        upper_threshold_value = 3000  # Set to 3000 based on your DICOM image range
+        # Threshold to only include bone intensity values
+        threshold_value = self.config.bone_threshold_min
+        upper_threshold_value = self.config.bone_threshold_max
 
-        # Apply threshold: only keep values between 150 and 3000
+        # Apply threshold: only keep values between min and max bone intensity
         fixed_image_thresholded = sitk.BinaryThreshold(
             self.correction_source, threshold_value, upper_threshold_value
         )
@@ -54,19 +65,27 @@ class RotationCorrection:
 
         # Set up registration
         registration_method = sitk.ImageRegistrationMethod()
-        registration_method.SetMetricAsMattesMutualInformation(100)
+        registration_method.SetMetricAsMattesMutualInformation(
+            self.config.mi_histogram_bins
+        )
         registration_method.SetMetricSamplingStrategy(registration_method.RANDOM)
-        registration_method.SetMetricSamplingPercentage(0.1)
+        registration_method.SetMetricSamplingPercentage(
+            self.config.metric_sampling_percentage
+        )
         registration_method.SetInterpolator(sitk.sitkLinear)
         registration_method.SetOptimizerAsGradientDescent(
-            learningRate=0.5,
-            numberOfIterations=400,
-            convergenceMinimumValue=1e-7,
-            convergenceWindowSize=20,
+            learningRate=self.config.learning_rate,
+            numberOfIterations=self.config.number_of_iterations,
+            convergenceMinimumValue=self.config.convergence_minimum_value,
+            convergenceWindowSize=self.config.convergence_window_size,
         )
         registration_method.SetOptimizerScalesFromJacobian()
-        registration_method.SetShrinkFactorsPerLevel([4, 2, 1])
-        registration_method.SetSmoothingSigmasPerLevel([2, 1, 0])
+        registration_method.SetShrinkFactorsPerLevel(
+            self.config.shrink_factors_per_level
+        )
+        registration_method.SetSmoothingSigmasPerLevel(
+            self.config.smoothing_sigmas_per_level
+        )
         registration_method.SmoothingSigmasAreSpecifiedInPhysicalUnitsOn()
         registration_method.SetInitialTransform(initial_transform)
 
@@ -92,7 +111,7 @@ class RotationCorrection:
         resampler.SetOutputOrigin(moving_image.GetOrigin())
         resampler.SetOutputDirection(moving_image.GetDirection())
         resampler.SetInterpolator(sitk.sitkLinear)
-        resampler.SetDefaultPixelValue(0)  # or any value you want for empty space
+        resampler.SetDefaultPixelValue(self.config.default_pixel_value)
         resampler.SetTransform(rotation_only)
         resampled_image = resampler.Execute(moving_image)
 

@@ -11,20 +11,46 @@ import pydicom as dcm
 from pydicom import FileDataset
 import numpy as np
 
+from common.segmentation import sam_segment_manual_point
+from config.schema import (
+    CircleDetectionConfig,
+    ClassificationConfig,
+    PreprocessingConfig,
+    SegmentationConfig,
+    SliceFilteringConfig,
+)
 from models.circle import Circle
 from models.eye import Eye, EyeSide
-from common.segmentation import sam_segment_manual_point
 from utils.dicom_utils import convert_to_uint8
-
 
 os_name = platform.system()
 
 
 class Slice:
-    def __init__(self, path) -> None:
+    def __init__(
+        self,
+        path,
+        preprocessing_config: PreprocessingConfig | None = None,
+        slice_filtering_config: SliceFilteringConfig | None = None,
+        circle_detection_config: CircleDetectionConfig | None = None,
+        segmentation_config: SegmentationConfig | None = None,
+        classification_config: ClassificationConfig | None = None,
+        apply_correction: bool = False,
+    ) -> None:
         if os_name == "Windows":
             path = os.path.normpath(path)
         self.img_path = path
+
+        self.preprocessing_config = preprocessing_config or PreprocessingConfig()
+        self.slice_filtering_config = (
+            slice_filtering_config or SliceFilteringConfig()
+        )
+        self.circle_detection_config = (
+            circle_detection_config or CircleDetectionConfig()
+        )
+        self.segmentation_config = segmentation_config or SegmentationConfig()
+        self.classification_config = classification_config or ClassificationConfig()
+        self.apply_correction = apply_correction
 
         self.dc: FileDataset = dcm.dcmread(path)
         self.img_view = self._get_orientation()
@@ -126,7 +152,11 @@ class Slice:
         return area
 
     def _ratio_is_fine(self, ratio):
-        return ratio > 0.8 and ratio < 1.2
+        return (
+            self.slice_filtering_config.symmetry_ratio_min
+            < ratio
+            < self.slice_filtering_config.symmetry_ratio_max
+        )
 
     def _good_slice(self, eval_dict_regular, eval_dict_canny):
         ok = False
@@ -136,13 +166,19 @@ class Slice:
         if self._ratio_is_fine(eval_dict_regular["ratio"]) and self._ratio_is_fine(
             eval_dict_canny["ratio"]
         ):
-            ok = area_ratio >= 1.2
+            ok = area_ratio >= self.slice_filtering_config.triangle_area_ratio_min
 
         return ok, area_ratio
 
     def _regular_threshold(self, img):
-        blurred = cv2.GaussianBlur(img, (5, 5), 0)
-        _, thresholded = cv2.threshold(blurred, 250, 255, cv2.THRESH_BINARY)
+        ksize = self.preprocessing_config.regular_blur_kernel_size
+        blurred = cv2.GaussianBlur(img, (ksize, ksize), 0)
+        _, thresholded = cv2.threshold(
+            blurred,
+            self.preprocessing_config.regular_binary_threshold,
+            255,
+            cv2.THRESH_BINARY,
+        )
         return thresholded
 
     def _filter_eye_region(self, regular_dict, canny_dict, img):
@@ -156,13 +192,23 @@ class Slice:
         # Calculate height between nose tip and right bone
         y_distance = abs(nose_tip[1] - right_bone[1])
 
+        bottom_offset = int(
+            y_distance * self.circle_detection_config.eye_region_bottom_offset_ratio
+        )
+        horiz_pad = int(
+            y_distance * self.circle_detection_config.eye_region_horizontal_padding_ratio
+        )
+        top_pad = int(
+            y_distance * self.circle_detection_config.eye_region_top_padding_ratio
+        )
+
         # Adjust fourth point (move it higher than right bone tip)
-        fourth_point = (nose_tip[0], right_bone[1] + int(y_distance * 0.75))
+        fourth_point = (nose_tip[0], right_bone[1] + bottom_offset)
 
         # Define rectangle coordinates
-        x_min = min(left_bone[0], right_bone[0]) - int(y_distance * 0.5)
-        x_max = max(left_bone[0], right_bone[0]) + int(y_distance * 0.5)
-        y_min = min(nose_tip[1], fourth_point[1]) - int(y_distance * 0.5)
+        x_min = min(left_bone[0], right_bone[0]) - horiz_pad
+        x_max = max(left_bone[0], right_bone[0]) + horiz_pad
+        y_min = min(nose_tip[1], fourth_point[1]) - top_pad
         y_max = max(nose_tip[1], fourth_point[1])
 
         # Create mask and draw rectangle
@@ -175,19 +221,20 @@ class Slice:
         return masked_img
 
     def _detect_circles(self, gray, img):
-        gray = cv2.GaussianBlur(gray, (5, 5), 0)
+        ksize = self.circle_detection_config.blur_kernel_size
+        gray = cv2.GaussianBlur(gray, (ksize, ksize), 0)
         src = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
 
         rows = gray.shape[0]
         circles = cv2.HoughCircles(
             gray,
             cv2.HOUGH_GRADIENT,
-            1,
-            rows / 4,
-            param1=50,
-            param2=30,
-            minRadius=20,
-            maxRadius=50,
+            self.circle_detection_config.hough_dp,
+            rows / self.circle_detection_config.hough_min_dist_divisor,
+            param1=self.circle_detection_config.hough_param1,
+            param2=self.circle_detection_config.hough_param2,
+            minRadius=self.circle_detection_config.hough_min_radius,
+            maxRadius=self.circle_detection_config.hough_max_radius,
         )
 
         if circles is not None:
@@ -253,6 +300,8 @@ class Slice:
                     confidences,
                     EyeSide.RIGHT if circle[0] < img_width / 2 else EyeSide.LEFT,
                     slice_number=int(self.instance_number),
+                    segmentation_config=self.segmentation_config,
+                    classification_config=self.classification_config,
                 )
             )
 
@@ -316,7 +365,14 @@ class Slice:
 
         return eyes
 
-    def _apply_window_level(self, image, window_width=400, window_level=20):
+    def _apply_window_level(
+        self, image, window_width=None, window_level=None
+    ):
+        if window_width is None:
+            window_width = self.preprocessing_config.window_width
+        if window_level is None:
+            window_level = self.preprocessing_config.window_level
+
         min_val = window_level - (window_width / 2)
         max_val = window_level + (window_width / 2)
 
@@ -328,11 +384,21 @@ class Slice:
         return windowed_image
 
     def _canny_threshold(self, img):
-        blurred = cv2.GaussianBlur(img, (5, 5), 0)
-        edges = cv2.Canny(blurred, 250, 255)
+        ksize = self.preprocessing_config.canny_blur_kernel_size
+        blurred = cv2.GaussianBlur(img, (ksize, ksize), 0)
+        edges = cv2.Canny(
+            blurred,
+            self.preprocessing_config.canny_threshold_low,
+            self.preprocessing_config.canny_threshold_high,
+        )
 
-        kernel = np.ones((5, 5), np.uint8)
-        img = cv2.dilate(edges, kernel, iterations=1)
+        dilation_k = self.preprocessing_config.canny_dilation_kernel_size
+        kernel = np.ones((dilation_k, dilation_k), np.uint8)
+        img = cv2.dilate(
+            edges,
+            kernel,
+            iterations=self.preprocessing_config.canny_dilation_iterations,
+        )
         return img
 
     def _top_most_contour(self, contours):
@@ -347,11 +413,12 @@ class Slice:
         img_size = 512
         lt_pt = np.array([img_size, img_size])
         min_dist = np.sqrt(img_size**2 + img_size**2)
+        min_top_dist = self.slice_filtering_config.contour_min_top_distance
         for cont in contours:
             for pt in cont.squeeze(1):
                 dist = np.sqrt((pt[0]) ** 2 + (pt[1]) ** 2)
                 dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
-                if dist < min_dist and dist_tp > 100:
+                if dist < min_dist and dist_tp > min_top_dist:
                     min_dist = dist
                     lt_pt = pt
         return tuple(lt_pt)
@@ -360,16 +427,21 @@ class Slice:
         img_size = 512
         rt_pt = np.array([img_size, img_size])
         min_dist = np.sqrt(img_size**2 + img_size**2)
+        min_top_dist = self.slice_filtering_config.contour_min_top_distance
         for cont in contours:
             for pt in cont.squeeze(1):
                 dist = np.sqrt((img_size - pt[0]) ** 2 + (pt[1]) ** 2)
                 dist_tp = np.sqrt((tp_pt[0] - pt[0]) ** 2 + (tp_pt[1] - pt[1]) ** 2)
-                if dist < min_dist and dist_tp > 100:
+                if dist < min_dist and dist_tp > min_top_dist:
                     min_dist = dist
                     rt_pt = pt
         return tuple(rt_pt)
 
-    def _find_zygomatic_tips(self, contours, image=None, tolerance=25, visualize=True):
+    def _find_zygomatic_tips(
+        self, contours, image=None, tolerance=None, visualize=True
+    ):
+        if tolerance is None:
+            tolerance = self.slice_filtering_config.zygomatic_tip_tolerance
         # Step 1: Find the top of the head
         top_point = self._top_most_contour(contours)
 
@@ -432,7 +504,10 @@ class Slice:
         # Assume the topmost, leftmost, and rightmost pieces have unique positions
         top_point = self._top_most_contour(contours) if bone is None else bone
         left_point, right_point = self._find_zygomatic_tips(
-            contours, image=src_rgb, tolerance=25, visualize=False
+            contours,
+            image=src_rgb,
+            tolerance=self.slice_filtering_config.zygomatic_tip_tolerance,
+            visualize=False,
         )
 
         eval_dict["points"] = (top_point, left_point, right_point)
@@ -512,8 +587,12 @@ class Slice:
         )
 
     def _set_bone_window_threshold(
-        self, image, lower_threshold=200, upper_threshold=2000
+        self, image, lower_threshold=None, upper_threshold=None
     ):
+        if lower_threshold is None:
+            lower_threshold = self.preprocessing_config.bone_window_lower_threshold
+        if upper_threshold is None:
+            upper_threshold = self.preprocessing_config.bone_window_upper_threshold
         _, thresh_image = cv2.threshold(
             image, lower_threshold, upper_threshold, cv2.THRESH_BINARY
         )
@@ -534,13 +613,18 @@ class Slice:
 
     def process(
         self,
-        window_width,
-        window_level,
-        pixel_spacing,
+        window_width=None,
+        window_level=None,
+        pixel_spacing=None,
         show=False,
         group_name="",
     ):
-        if bool(int(os.getenv("APPLY_CORRECTION", 0))):
+        if window_width is None:
+            window_width = self.preprocessing_config.window_width
+        if window_level is None:
+            window_level = self.preprocessing_config.window_level
+
+        if self.apply_correction:
             img: np.ndarray = self.rotation_corrected_image
             img[img == 0] = np.min(
                 img
@@ -596,7 +680,11 @@ class Slice:
         else:
             gray_image = cv2.cvtColor(uint8_image, cv2.COLOR_BGR2GRAY)
 
-        windowed = np.clip(raw_image, 170, 1000)
+        windowed = np.clip(
+            raw_image,
+            self.preprocessing_config.ratio_clip_min,
+            self.preprocessing_config.ratio_clip_max,
+        )
         windowed_unit8 = convert_to_uint8(windowed)
         thresholded_image = self._set_bone_window_threshold(windowed_unit8)
         contours = self._find_contours(thresholded_image)

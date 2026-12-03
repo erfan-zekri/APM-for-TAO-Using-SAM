@@ -1,38 +1,80 @@
 import os
+from pathlib import Path
 
 import cv2
 import numpy as np
 from matplotlib import pyplot as plt
-from segment_anything import sam_model_registry, SamAutomaticMaskGenerator, SamPredictor
+from segment_anything import SamAutomaticMaskGenerator, SamPredictor, sam_model_registry
+
+_model_type = "vit_h"
+_device = "cuda"
+_model_path: str | None = None
+
+sam = None
+mask_generator = None
+predictor = None
 
 
-def load_model():
-    sam_checkpoint = os.getenv("MODEL_PATH")
+def configure_segmentation(
+    model_type: str = "vit_h",
+    device: str = "cuda",
+    model_path: str | Path | None = None,
+) -> None:
+    """Configure SAM parameters and reset cached model if settings changed."""
+    global _model_type, _device, _model_path, sam, mask_generator, predictor
+
+    resolved_path = str(model_path) if model_path is not None else None
+    if (
+        model_type != _model_type
+        or device != _device
+        or resolved_path != _model_path
+    ):
+        sam = None
+        mask_generator = None
+        predictor = None
+
+    _model_type = model_type
+    _device = device
+    _model_path = resolved_path
+
+
+def load_model(
+    model_type: str | None = None,
+    device: str | None = None,
+    model_path: str | Path | None = None,
+):
+    """Load the Segment Anything model from configured path or MODEL_PATH env."""
+    sam_checkpoint = (
+        str(model_path)
+        if model_path is not None
+        else (_model_path or os.getenv("MODEL_PATH"))
+    )
     if not sam_checkpoint:
         raise ValueError(
-            "SAM model checkpoint path is not set in environment variable 'MODEL_PATH'."
+            "SAM model checkpoint path is not set in environment variable "
+            "'MODEL_PATH'."
         )
 
-    model_type = "vit_h"
-    device = "cuda"
+    active_type = model_type or _model_type
+    active_device = device or _device
 
-    sam = sam_model_registry[model_type](checkpoint=sam_checkpoint)
-    sam.to(device=device)
+    loaded_sam = sam_model_registry[active_type](checkpoint=sam_checkpoint)
+    loaded_sam.to(device=active_device)
+    return loaded_sam
 
-    return sam
 
-
-sam = load_model()
-mask_generator = SamAutomaticMaskGenerator(sam)
-predictor = SamPredictor(sam)
+def _ensure_initialized() -> None:
+    global sam, mask_generator, predictor
+    if sam is None:
+        sam = load_model()
+        mask_generator = SamAutomaticMaskGenerator(sam)
+        predictor = SamPredictor(sam)
 
 
 def show_anns(anns, ax):
     if len(anns) == 0:
         return
     sorted_anns = sorted(anns, key=(lambda x: x["area"]), reverse=True)
-    # ax = plt.gca()
-    # ax.set_autoscale_on(False)
 
     img = np.ones(
         (
@@ -50,6 +92,7 @@ def show_anns(anns, ax):
 
 
 def sam_segment_auto(input, ax):
+    _ensure_initialized()
     input = cv2.cvtColor(input, cv2.COLOR_GRAY2RGB)
     ax.imshow(input)
     masks = mask_generator.generate(input)
@@ -91,6 +134,7 @@ def show_points(coords, labels, ax, marker_size=375):
 
 
 def sam_segment_manual_point(img, points: np.array, labels: np.array, ax=None):
+    _ensure_initialized()
     img = cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
     predictor.set_image(img)
     masks, scores, logits = predictor.predict(
@@ -99,36 +143,14 @@ def sam_segment_manual_point(img, points: np.array, labels: np.array, ax=None):
         multimask_output=True,
     )
 
-    if ax is not None:
-        for i, (mask, score) in enumerate(zip(masks[:1], scores[:1])):
-            ax.imshow(img)
-            show_mask(mask, ax)
-            show_points(points, labels, ax)
-            ax.set_title(f"SAM (Manual-Point)-> Mask {i + 1}, Score: {score:.3f}")
+    if ax is None:
+        return masks, scores
 
-    return masks, scores
-
-
-def show_box(box, ax):
-    x0, y0 = box[0], box[1]
-    w, h = box[2] - box[0], box[3] - box[1]
-    ax.add_patch(
-        plt.Rectangle((x0, y0), w, h, edgecolor="green", facecolor=(0, 0, 0, 0), lw=2)
-    )
-
-
-def sam_segment_manual_points_rectangle(img, points, labels, boxes, ax):
-    img = cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
-    predictor.set_image(img)
-    masks, _, _ = predictor.predict(
-        point_coords=points,
-        point_labels=labels,
-        box=boxes,
-        multimask_output=False,
-    )
-    ax.imshow(img)
-    show_mask(masks[0], ax)
-    show_box(boxes, ax)
-    if points is not None:
-        show_points(points, labels, ax)
-    ax.set_title(f"SAM (Manual-Rectangle)")
+    for i, (mask, score) in enumerate(zip(masks, scores)):
+        plt.figure(figsize=(10, 10))
+        plt.imshow(img)
+        show_mask(mask, plt.gca())
+        show_points(points, labels, plt.gca())
+        plt.title(f"Mask {i+1}, Score: {score:.3f}", fontsize=18)
+        plt.axis("off")
+        plt.show()

@@ -10,12 +10,11 @@ from tqdm import tqdm
 from matplotlib import pyplot as plt
 import numpy as np
 
+from config.schema import RunConfig
 from models.eye import Eye, EyeSide
-from models.slice import Slice
 from models.rotation_correction import RotationCorrection
-from utils.dicom_utils import get_largest_dicom_series, convert_to_uint8
-
-TOP_K_EYES = int(os.getenv("TOP_K_EYES", "1"))
+from models.slice import Slice
+from utils.dicom_utils import convert_to_uint8, get_largest_dicom_series
 
 
 class Case:
@@ -25,7 +24,9 @@ class Case:
         group_name: str,
         name: str,
         rotation_correction: Union[RotationCorrection, None] = None,
+        config: RunConfig | None = None,
     ) -> None:
+        self.config: RunConfig = config or RunConfig()
         self.path: str = path
         self.all_slices_path = self._get_all_image_paths()
         self.group_name = group_name
@@ -59,7 +60,18 @@ class Case:
         return self.slices[0].dc.PixelSpacing
 
     def _load_all_slices(self):
-        slices = [Slice(path) for path in tqdm(self.all_slices_path)]
+        slices = [
+            Slice(
+                path,
+                preprocessing_config=self.config.preprocessing,
+                slice_filtering_config=self.config.slice_filtering,
+                circle_detection_config=self.config.circle_detection,
+                segmentation_config=self.config.segmentation,
+                classification_config=self.config.classification,
+                apply_correction=self.config.run.apply_correction,
+            )
+            for path in tqdm(self.all_slices_path)
+        ]
 
         # Group by (Patient ID, Series Number, View)
         groups = defaultdict(list)
@@ -107,7 +119,9 @@ class Case:
         current_length = 0
         current_start = None
         bad_count = 0
-        num_of_acceptable_bad = 0  # tolerate one bad slice in a streak
+        num_of_acceptable_bad = (
+            self.config.slice_filtering.acceptable_bad_slices_in_streak
+        )
 
         for i, slice in enumerate(slices):
             if slice.ratio is None or not np.isfinite(slice.ratio):
@@ -147,7 +161,7 @@ class Case:
         if self.rotation_correction:
             best_raw_series, best_series_file_names = self.rotation_correction.correct(
                 patient_img_path=self.path,
-                save=bool(int(os.getenv("SAVE_CORRECTED", 0))),
+                save=self.config.run.save_corrected,
             )
         else:
             _, best_raw_series, best_series_file_names = get_largest_dicom_series(
@@ -206,7 +220,13 @@ class Case:
             selected_slices, desc="Processing Slices", total=slides_count
         ):
             try:
-                eyes = slice.process(400, 20, self.pixel_spacing, show, self.group_name)
+                eyes = slice.process(
+                    self.config.preprocessing.window_width,
+                    self.config.preprocessing.window_level,
+                    self.pixel_spacing,
+                    show,
+                    self.group_name,
+                )
                 all_eyes.extend(eyes)
                 if show:
                     plt.waitforbuttonpress()
@@ -214,11 +234,12 @@ class Case:
             except Exception as e:
                 logging.error(f"Failed to process slide: {e}")
 
+        top_k = self.config.run.top_k_eyes
         left_eyes_sorted = self._top_k_eyes_sorted_by_area(
-            all_eyes, EyeSide.LEFT, TOP_K_EYES
+            all_eyes, EyeSide.LEFT, top_k
         )
         right_eyes_sorted = self._top_k_eyes_sorted_by_area(
-            all_eyes, EyeSide.RIGHT, TOP_K_EYES
+            all_eyes, EyeSide.RIGHT, top_k
         )
 
         for e in all_eyes:
