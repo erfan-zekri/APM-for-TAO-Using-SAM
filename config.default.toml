@@ -1,0 +1,85 @@
+# Default Pipeline Run Configuration
+# ============================================================================
+# All values below match the baseline pipeline defaults.
+# To customize a run, copy this file (e.g., to my_run.toml), edit only the
+# parameters you want to override (omitted keys inherit defaults), and run:
+#   python src/main.py --config my_run.toml
+#
+# Full parameter documentation (purpose, valid ranges, and tuning effects):
+#   docs/parameters.md
+#
+# Machine-specific paths (ROOT_PATH, MODEL_PATH, CORRECTION_SOURCE_PATH,
+# RESULTS_PATH, CONFIG_PATH) belong in .env, NOT in this file.
+# ============================================================================
+
+# Stage 1: Batch Execution & Run Controls
+[run]
+apply_correction = false  # Enable 3D head-tilt rotation correction before slice selection
+save_corrected = false    # Save rotation-corrected volume as rotation_corrected.nii
+save_results = false      # Save CSVs, audit PNGs, metadata, and effective_config.toml per run
+case_filters = []         # Restrict run to specific patient case names (empty = all cases)
+start_case = ""           # Resume/start processing at this case name (empty = from first)
+end_case = ""             # Stop processing when reaching this case name (empty = until last)
+top_k_eyes = 1            # Number of largest valid eye candidates retained per side
+
+# Stage 2: 3D Head-Tilt Rotation Correction (SimpleITK Euler3D Registration)
+[rotation_correction]
+bone_threshold_min = 150.0             # Lower HU bound for bone mask used in registration
+bone_threshold_max = 3000.0            # Upper HU bound for bone mask used in registration
+mi_histogram_bins = 100                # Histogram bins for Mattes Mutual Information metric
+metric_sampling_percentage = 0.1       # Fraction of voxels sampled per iteration (0.0, 1.0]
+learning_rate = 0.5                    # Gradient descent optimizer step size (> 0)
+number_of_iterations = 400             # Maximum optimizer iterations per pyramid level
+convergence_minimum_value = 1e-7       # Minimum metric change to stop early (> 0)
+convergence_window_size = 20           # Iterations checked for convergence stability (>= 1)
+shrink_factors_per_level = [4, 2, 1]   # Multi-resolution downsampling factors per level
+smoothing_sigmas_per_level = [2.0, 1.0, 0.0]  # Gaussian smoothing sigmas (mm) per level
+default_pixel_value = 0.0              # Fill value for out-of-bounds resampled voxels
+
+# Stage 3: CT Windowing, Thresholding & Edge Detection
+[preprocessing]
+window_width = 400.0              # Soft-tissue/orbital CT window width in HU (> 0)
+window_level = 20.0               # Soft-tissue/orbital CT window center in HU
+ratio_clip_min = 170.0            # Lower HU clip for bone-ratio slice filtering
+ratio_clip_max = 1000.0           # Upper HU clip for bone-ratio slice filtering
+bone_window_lower_threshold = 200 # Binary threshold lower bound on 8-bit bone image
+bone_window_upper_threshold = 2000 # Binary threshold upper/maxval bound
+regular_blur_kernel_size = 5      # Odd Gaussian blur kernel before binary bone threshold
+regular_binary_threshold = 250    # Intensity cutoff [0..255] for binary bone mask
+canny_blur_kernel_size = 5        # Odd Gaussian blur kernel before Canny edge detection
+canny_threshold_low = 250         # Canny hysteresis lower edge threshold [0..255]
+canny_threshold_high = 255        # Canny hysteresis upper edge threshold [0..255]
+canny_dilation_kernel_size = 5    # Square morphological dilation kernel size (>= 1)
+canny_dilation_iterations = 1     # Number of dilation passes on Canny edge map (>= 0)
+
+# Stage 4: Anatomical Landmark Detection & Slice Sequence Filtering
+[slice_filtering]
+contour_min_top_distance = 100.0  # Minimum distance (px) from nose tip to zygomatic tips
+zygomatic_tip_tolerance = 25      # Horizontal window (px) to refine zygomatic tip points
+symmetry_ratio_min = 0.8          # Minimum left/right landmark leg length ratio (> 0)
+symmetry_ratio_max = 1.2          # Maximum left/right landmark leg length ratio (> min)
+triangle_area_ratio_min = 1.2     # Minimum regular-to-Canny triangle area ratio (> 0)
+acceptable_bad_slices_in_streak = 0  # Consecutive bad slices tolerated in green streak
+
+# Stage 5: Eye-Region Cropping & Hough Circle Detection
+[circle_detection]
+eye_region_bottom_offset_ratio = 0.75     # Bottom crop extension ratio below zygomatic line
+eye_region_horizontal_padding_ratio = 0.5 # Left/right crop padding ratio around zygomatic tips
+eye_region_top_padding_ratio = 0.5        # Top crop padding ratio above nose tip
+blur_kernel_size = 5                      # Odd Gaussian blur kernel before HoughCircles
+hough_dp = 1.0                            # Inverse accumulator resolution ratio (> 0)
+hough_min_dist_divisor = 4.0              # Minimum circle center distance = rows / divisor
+hough_param1 = 50.0                       # Upper Canny threshold internal to HoughCircles
+hough_param2 = 30.0                       # Accumulator center-detection threshold (> 0)
+hough_min_radius = 20                     # Minimum globe circle radius in pixels (>= 1)
+hough_max_radius = 50                     # Maximum globe circle radius in pixels (> min)
+
+# Stage 6: Globe Segmentation (SAM) & Circularity Quality Filter
+[segmentation]
+model_type = "vit_h"           # SAM backbone variant: "vit_h", "vit_l", or "vit_b"
+device = "cuda"                # Compute device: "cuda", "cuda:<index>", or "cpu"
+circle_score_threshold = 0.8   # Minimum circularity score (0.0, 1.0] to accept a mask
+
+# Stage 7: Clinical Proptosis Classification
+[classification]
+diseased_threshold_mm = 5.0    # Posterior-globe-to-interzygomatic cutoff (mm) for TAO
