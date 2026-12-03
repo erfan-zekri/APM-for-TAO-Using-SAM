@@ -1,15 +1,13 @@
 <!--
 Sync Impact Report
-- Version change: N/A (template) → 1.0.0
+- Version change: 1.0.0 → 1.1.0
 - Modified principles:
-  - [PRINCIPLE_1_NAME] → I. Clinical & Anatomical Measurement Fidelity (NON-NEGOTIABLE)
-  - [PRINCIPLE_2_NAME] → II. Modular Domain-Driven Pipeline Architecture
-  - [PRINCIPLE_3_NAME] → III. Deterministic Memory & Resource Lifecycle Management
-  - [PRINCIPLE_4_NAME] → IV. Multi-Environment Reproducibility & Configuration-Driven Execution
-  - [PRINCIPLE_5_NAME] → V. Quantitative Evaluation, Visual Auditability & Fault-Tolerant Observability
-- Added sections:
-  - Technical Stack & Clinical Data Constraints
-  - Development Workflow & Quality Gates
+  - IV. Multi-Environment Reproducibility & Configuration-Driven Execution:
+    Updated to reflect strict separation between machine-specific paths in `.env`
+    (`ROOT_PATH`, `MODEL_PATH`, `CORRECTION_SOURCE_PATH`, `RESULTS_PATH`, optional
+    `CONFIG_PATH`) and all run toggles/algorithmic parameters in TOML run config
+    files (`config.default.toml` / `--config`).
+- Added sections: None
 - Removed sections: None
 - Follow-up TODOs: None
 -->
@@ -74,11 +72,12 @@ buffers across sequential patient cases will cause out-of-memory failures.
 - The pipeline MUST remain executable across all three supported environments: Kaggle
   notebooks, Google Colab, and local or Dockerized environments (`Python >= 3.8` / `3.12`,
   CUDA GPU `>= 6 GB`).
-- All runtime paths, model checkpoints, thresholds, and execution toggles (`ROOT_PATH`,
-  `MODEL_PATH`, `CORRECTION_SOURCE_PATH`, `APPLY_CORRECTION`, `SAVE_CORRECTED`,
-  `SAVE_RESULTS`, `DISEASED_THRESHOLD`, `RESULTS_PATH`, `CASE_FILTERS`, `START_CASE`,
-  `END_CASE`, `TOP_K_EYES`) MUST be externalized via environment variables documented in
-  `.env.example` with safe fallback defaults.
+- Machine-specific deployment paths (`ROOT_PATH`, `MODEL_PATH`,
+  `CORRECTION_SOURCE_PATH`, `RESULTS_PATH`, and optional `CONFIG_PATH`) MUST be
+  externalized via environment variables documented in `.env.example`, while all
+  run toggles, case filters, and algorithmic parameters MUST be configured via
+  TOML run configuration files (`config.default.toml` or `--config <path>`) with
+  strict startup validation and per-run `effective_config.toml` snapshots.
 - File path handling MUST be OS-agnostic (`pathlib.Path` or `os.path.normpath`) to support
   both Linux containers and Windows clinical workstations, and hardcoded local paths MUST
   NOT be introduced in `src/` or `scripts/`.
@@ -145,4 +144,4 @@ and rigorous quantitative regression tracking across healthy and diseased cohort
   (`plan.md`), task breakdowns (`tasks.md`), and code reviews MUST verify compliance with
   the Core Principles and Quality Gates defined in this document.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-11-05
+**Version**: 1.1.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-02
