@@ -82,4 +82,4 @@ circle_score_threshold = 0.8   # Minimum circularity score (0.0, 1.0] to accept 
 
 # Stage 7: Clinical Proptosis Classification
 [classification]
-diseased_threshold_mm = 5.0    # Posterior-globe-to-interzygomatic cutoff (mm) for TAO
+proptosis_threshold_mm = 5.0    # Posterior-globe-to-interzygomatic cutoff (mm) for proptosis

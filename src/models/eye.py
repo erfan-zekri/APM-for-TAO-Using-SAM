@@ -284,10 +284,10 @@ class Eye:
         )
 
     @property
-    def is_diseased(self) -> bool:
+    def is_proptosis_positive(self) -> bool:
         if self.mm_distance is None:
             raise ValueError("mm_distance is not calculated yet.")
-        return self.mm_distance < self.classification_config.diseased_threshold_mm
+        return self.mm_distance < self.classification_config.proptosis_threshold_mm
 
     def close(self):
         """Release large arrays and references to help GC."""

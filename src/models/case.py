@@ -365,13 +365,13 @@ class Case:
             "best_right_eye_pixel_distance": best_right_eye.pixel_distance
             if best_right_eye
             else "",
-            "best_left_eye_is_diseased": (
-                "True" if best_left_eye.is_diseased else "False"
+            "best_left_eye_is_proptosis_positive": (
+                "True" if best_left_eye.is_proptosis_positive else "False"
             )
             if best_left_eye
             else "",
-            "best_right_eye_is_diseased": (
-                "True" if best_right_eye.is_diseased else "False"
+            "best_right_eye_is_proptosis_positive": (
+                "True" if best_right_eye.is_proptosis_positive else "False"
             )
             if best_right_eye
             else "",

@@ -52,7 +52,21 @@ class TestRunConfiguration(unittest.TestCase):
             # Omitted fields inherit baseline defaults
             self.assertFalse(cfg.run.apply_correction)
             self.assertEqual(cfg.preprocessing.window_width, 400.0)
-            self.assertEqual(cfg.classification.diseased_threshold_mm, 5.0)
+            self.assertEqual(cfg.classification.proptosis_threshold_mm, 5.0)
+
+    def test_legacy_proptosis_threshold_is_loaded_under_new_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "legacy.toml"
+            cfg_path.write_text("[classification]\ndiseased_threshold_mm = 6.5\n")
+            cfg = load_run_config(cfg_path)
+            self.assertEqual(cfg.classification.proptosis_threshold_mm, 6.5)
+            self.assertIn("proptosis_threshold_mm = 6.5", serialize_run_config(cfg))
+
+            cfg_path.write_text(
+                "[classification]\ndiseased_threshold_mm = 6.5\nproptosis_threshold_mm = 5.0\n"
+            )
+            with self.assertRaisesRegex(ConfigValidationError, "both threshold keys"):
+                load_run_config(cfg_path)
 
     def test_resolve_config_path_priority(self):
         cli = resolve_config_path("cli.toml", "env.toml", PROJECT_ROOT)
@@ -94,7 +108,7 @@ class TestRunConfiguration(unittest.TestCase):
         # Verify legacy vars in env do not affect RunConfig
         cfg = load_run_config(PROJECT_ROOT / DEFAULT_CONFIG_FILENAME)
         self.assertFalse(cfg.run.apply_correction)
-        self.assertEqual(cfg.classification.diseased_threshold_mm, 5.0)
+        self.assertEqual(cfg.classification.proptosis_threshold_mm, 5.0)
         self.assertEqual(len(LEGACY_ENV_VARS), 8)
 
     def test_fail_fast_validation_errors(self):

@@ -349,14 +349,14 @@ class SegmentationConfig:
 
 @dataclass(frozen=True)
 class ClassificationConfig:
-    """Parameters for clinical ophthalmopathy classification."""
+    """Parameters for proptosis classification."""
 
-    diseased_threshold_mm: float = 5.0
+    proptosis_threshold_mm: float = 5.0
 
     def validate(self) -> None:
-        if not _is_finite_number(self.diseased_threshold_mm):
+        if not _is_finite_number(self.proptosis_threshold_mm):
             raise ConfigValidationError(
-                "classification.diseased_threshold_mm must be finite."
+                "classification.proptosis_threshold_mm must be finite."
             )
 
 

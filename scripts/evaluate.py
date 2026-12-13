@@ -197,13 +197,13 @@ def evaluate_best_eye_slice(
 
 
 def normalize_to_bool(df: pd.Series) -> pd.Series:
-    """Convert 'positive/negative' strings to boolean True/False."""
+    """Convert proptosis labels and boolean-like values to True/False."""
 
     def convert_value(val):
         val = str(val).strip().lower()
-        if val in ["positive", "true", "1", "yes"]:
+        if val in ["proptosis positive", "positive", "true", "1", "yes"]:
             return True
-        elif val in ["negative", "false", "0", "no"]:
+        elif val in ["proptosis negative", "negative", "false", "0", "no"]:
             return False
         elif val == "" or val == "nan":
             return None
@@ -296,10 +296,22 @@ def load_ground_truth(file_path: Path) -> pd.DataFrame:
     return df
 
 
+def load_predictions(file_path: Path) -> pd.DataFrame:
+    """Load current prediction CSVs and normalize legacy proptosis column names."""
+    df = pd.read_csv(file_path)
+    return df.rename(
+        columns={
+            f"{side} Eye Ophthalmopathy": f"{side} Eye Proptosis Positive"
+            for side in ("Left", "Right")
+            if f"{side} Eye Proptosis Positive" not in df.columns
+        }
+    )
+
+
 def evaluate(predicted_path: Path, ground_truth_path: Path):
     # Load files
     try:
-        pred_df = pd.read_csv(predicted_path)
+        pred_df = load_predictions(predicted_path)
         gt_df = load_ground_truth(ground_truth_path)
     except Exception as e:
         print(f"❌ Error reading files: {e}")
@@ -326,10 +338,10 @@ def evaluate(predicted_path: Path, ground_truth_path: Path):
         pred_df = merged[[c for c in pred_copy.columns if c != "_norm_key"]].reset_index(drop=True)
         gt_df = merged[[c for c in gt_copy.columns if c != "_norm_key"]].reset_index(drop=True)
 
-    pred_right_eye = normalize_to_bool(pred_df.loc[:, "Right Eye Ophthalmopathy"])
+    pred_right_eye = normalize_to_bool(pred_df.loc[:, "Right Eye Proptosis Positive"])
     gt_right_eye = normalize_to_bool(gt_df.loc[:, "R proptosis"])
 
-    pred_left_eye = normalize_to_bool(pred_df.loc[:, "Left Eye Ophthalmopathy"])
+    pred_left_eye = normalize_to_bool(pred_df.loc[:, "Left Eye Proptosis Positive"])
     gt_left_eye = normalize_to_bool(gt_df.loc[:, "L proptosis"])
 
     # Right eye
@@ -401,17 +413,17 @@ def print_reports(no_values, fn_idx, fp_idx, df, mae, mse, rmse):
 
 
 def evaluate_all(
-    diseased_predicted_path: Path,
-    diseased_ground_truth_path: Path,
-    healthy_predicted_path: Path,
-    healthy_ground_truth_path: Path,
+    positive_predicted_path: Path,
+    positive_ground_truth_path: Path,
+    negative_predicted_path: Path,
+    negative_ground_truth_path: Path,
 ):
     # Load files
     try:
-        diseased_pred_df = pd.read_csv(diseased_predicted_path)
-        diseased_gt_df = load_ground_truth(diseased_ground_truth_path)
-        healthy_pred_df = pd.read_csv(healthy_predicted_path)
-        healthy_gt_df = load_ground_truth(healthy_ground_truth_path)
+        positive_pred_df = load_predictions(positive_predicted_path)
+        positive_gt_df = load_ground_truth(positive_ground_truth_path)
+        negative_pred_df = load_predictions(negative_predicted_path)
+        negative_gt_df = load_ground_truth(negative_ground_truth_path)
     except Exception as e:
         print(f"❌ Error reading files: {e}")
         sys.exit(1)
@@ -441,17 +453,17 @@ def evaluate_all(
             return aligned_pred.reset_index(drop=True), aligned_gt.reset_index(drop=True)
         return pred_df.reset_index(drop=True), gt_df.reset_index(drop=True)
 
-    diseased_pred_df, diseased_gt_df = align_pred_and_gt(diseased_pred_df, diseased_gt_df)
-    healthy_pred_df, healthy_gt_df = align_pred_and_gt(healthy_pred_df, healthy_gt_df)
+    positive_pred_df, positive_gt_df = align_pred_and_gt(positive_pred_df, positive_gt_df)
+    negative_pred_df, negative_gt_df = align_pred_and_gt(negative_pred_df, negative_gt_df)
 
-    all_pred_df = pd.concat([diseased_pred_df, healthy_pred_df], ignore_index=True)
-    all_gt_df = pd.concat([diseased_gt_df, healthy_gt_df], ignore_index=True)
+    all_pred_df = pd.concat([positive_pred_df, negative_pred_df], ignore_index=True)
+    all_gt_df = pd.concat([positive_gt_df, negative_gt_df], ignore_index=True)
 
     all_pred_right_eye = normalize_to_bool(
-        all_pred_df.loc[:, "Right Eye Ophthalmopathy"]
+        all_pred_df.loc[:, "Right Eye Proptosis Positive"]
     )
     all_gt_right_eye = normalize_to_bool(all_gt_df.loc[:, "R proptosis"])
-    all_pred_left_eye = normalize_to_bool(all_pred_df.loc[:, "Left Eye Ophthalmopathy"])
+    all_pred_left_eye = normalize_to_bool(all_pred_df.loc[:, "Left Eye Proptosis Positive"])
     all_gt_left_eye = normalize_to_bool(all_gt_df.loc[:, "L proptosis"])
     all_pred_eye = pd.Series(
         [
@@ -480,7 +492,7 @@ def evaluate_all(
 
     # Right eye
     print("Right Eye:")
-    print("Evaluation (Diseased and Healthy):")
+    print("Evaluation (Proptosis Positive and Proptosis Negative):")
     no_values, (fn_idx, fp_idx) = evaluate_eye_classification(
         all_gt_right_eye, all_pred_right_eye
     )
@@ -491,7 +503,7 @@ def evaluate_all(
 
     # Left eye
     print("Left Eye:")
-    print("Evaluation (Diseased & Healthy):")
+    print("Evaluation (Proptosis Positive and Proptosis Negative):")
     no_values, (fn_idx, fp_idx) = evaluate_eye_classification(
         all_gt_left_eye, all_pred_left_eye
     )
@@ -500,8 +512,8 @@ def evaluate_all(
     )
     print_reports(no_values, fn_idx, fp_idx, all_pred_df, mae, mse, rmse)
 
-    # As Healthy or Diseased
-    print("As Healthy or Diseased:")
+    # Case-level classification
+    print("Proptosis Positive or Proptosis Negative by case:")
     print("Evaluation:")
     no_values, (fn_idx, fp_idx) = evaluate_eye_classification(all_gt_eye, all_pred_eye)
     mae, mse, rmse = evaluate_eye_regression(all_gt_distance, all_pred_distance)
@@ -523,7 +535,7 @@ def evaluate_all(
         has_lt_gt_slice and (has_lt_pred_slice or has_sel_slices)
     ):
         print("\n===============================")
-        print("Slice Selection Evaluation (Diseased & Healthy):")
+        print("Slice Selection Evaluation (Proptosis Positive and Proptosis Negative):")
         print("===============================")
 
         if has_rt_gt_slice:

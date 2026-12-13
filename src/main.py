@@ -47,7 +47,7 @@ def mem_snapshot(note=""):
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Automated Proptosis Measurement for TAO Using SAM"
+        description="Automated Proptosis Measurement for Thyroid Eye Disease (TED) Using SAM"
     )
     parser.add_argument(
         "--config",
@@ -110,8 +110,8 @@ def main(
                 "Right Eye Pixel Distance",
                 "Left Eye Result Path",
                 "Right Eye Result Path",
-                "Left Eye Ophthalmopathy",
-                "Right Eye Ophthalmopathy",
+                "Left Eye Proptosis Positive",
+                "Right Eye Proptosis Positive",
                 "Left Eye Slice Number",
                 "Right Eye Slice Number",
                 "Selected Slices",
@@ -170,8 +170,8 @@ def main(
                     best_eyes_info["best_right_eye_pixel_distance"],
                     left_eye_result_path,
                     right_eye_result_path,
-                    best_eyes_info["best_left_eye_is_diseased"],
-                    best_eyes_info["best_right_eye_is_diseased"],
+                    best_eyes_info["best_left_eye_is_proptosis_positive"],
+                    best_eyes_info["best_right_eye_is_proptosis_positive"],
                     best_eyes_info["best_left_eye_slice_number"],
                     best_eyes_info["best_right_eye_slice_number"],
                     best_eyes_info["selected_slices"],

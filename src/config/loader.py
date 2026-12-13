@@ -127,6 +127,14 @@ def _build_section(
             f"got {type(raw_section).__name__}."
         )
 
+    if section_name == "classification" and "diseased_threshold_mm" in raw_section:
+        if "proptosis_threshold_mm" in raw_section:
+            raise ConfigValidationError(
+                "Set only classification.proptosis_threshold_mm, not both threshold keys."
+            )
+        raw_section = dict(raw_section)
+        raw_section["proptosis_threshold_mm"] = raw_section.pop("diseased_threshold_mm")
+
     type_hints = get_type_hints(section_cls)
     valid_fields = {f.name for f in fields(section_cls)}
 

@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 import sys
 import unittest
 import numpy as np
+import pandas as pd
 
 # Mock optional visual/DICOM libraries so unit tests can run anywhere
 sys.modules.setdefault("matplotlib", MagicMock())
@@ -32,6 +33,8 @@ from models.circle import Circle  # noqa: E402
 from models.eye import Eye, EyeSide  # noqa: E402
 from models.case import Case  # noqa: E402
 from scripts.evaluate import (  # noqa: E402
+    load_predictions,
+    normalize_to_bool,
     parse_selected_slices_string,
     evaluate_selected_slice_range,
     evaluate_best_eye_slice,
@@ -75,13 +78,13 @@ class TestSliceTrackingAndEval(unittest.TestCase):
         eye_l.slice_number = 115
         eye_l.pixel_distance = 15.0
         eye_l.mm_distance = 6.5
-        eye_l.is_diseased = False
+        eye_l.is_proptosis_positive = False
 
         eye_r = MagicMock(spec=Eye)
         eye_r.slice_number = 113
         eye_r.pixel_distance = 12.0
         eye_r.mm_distance = 4.2
-        eye_r.is_diseased = True
+        eye_r.is_proptosis_positive = True
 
         case = Case.__new__(Case)
         case.selected_slice_numbers = [112, 113, 114, 115]
@@ -90,8 +93,8 @@ class TestSliceTrackingAndEval(unittest.TestCase):
         self.assertEqual(info["best_left_eye_slice_number"], 115)
         self.assertEqual(info["best_right_eye_slice_number"], 113)
         self.assertEqual(info["selected_slices"], "112, 113, 114, 115")
-        self.assertEqual(info["best_left_eye_is_diseased"], "False")
-        self.assertEqual(info["best_right_eye_is_diseased"], "True")
+        self.assertEqual(info["best_left_eye_is_proptosis_positive"], "False")
+        self.assertEqual(info["best_right_eye_is_proptosis_positive"], "True")
 
         # Test with empty eyes
         empty_info = case.retrieve_best_eyes_info([], [])
@@ -113,7 +116,7 @@ class TestSliceTrackingAndEval(unittest.TestCase):
         eye_r.close = MagicMock()
 
         case = Case.__new__(Case)
-        case.group_name = "Healthy"
+        case.group_name = "Proptosis Negative"
         case.name = "TEST_PATIENT"
         case.selected_slice_numbers = [112, 113, 114, 115]
 
@@ -126,7 +129,7 @@ class TestSliceTrackingAndEval(unittest.TestCase):
                 results_path=tmp_dir,
             )
 
-            metadata_path = Path(tmp_dir) / "Healthy" / "TEST_PATIENT" / "metadata.txt"
+            metadata_path = Path(tmp_dir) / case.group_name / "TEST_PATIENT" / "metadata.txt"
             self.assertTrue(metadata_path.exists())
             content = metadata_path.read_text()
 
@@ -137,6 +140,21 @@ class TestSliceTrackingAndEval(unittest.TestCase):
             self.assertIn("RIGHT EYE", content)
             self.assertIn("Best Slice: 113", content)
             self.assertIn("0 (Slice 113): 0.8379", content)
+
+    def test_prediction_loader_accepts_new_and_legacy_columns(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = Path(tmp_dir) / "predictions.csv"
+            for header in ("Eye Ophthalmopathy", "Eye Proptosis Positive"):
+                with self.subTest(header=header):
+                    pd.DataFrame(
+                        {f"Left {header}": ["Proptosis Positive"], f"Right {header}": ["False"]}
+                    ).to_csv(path, index=False)
+                    predictions = load_predictions(path)
+                    left = predictions["Left Eye Proptosis Positive"]
+                    right = predictions["Right Eye Proptosis Positive"]
+                    assert isinstance(left, pd.Series) and isinstance(right, pd.Series)
+                    self.assertTrue(normalize_to_bool(left).iloc[0])
+                    self.assertFalse(normalize_to_bool(right).iloc[0])
 
     def test_parse_selected_slices_string(self):
         self.assertEqual(parse_selected_slices_string("110, 111, 112"), {110, 111, 112})

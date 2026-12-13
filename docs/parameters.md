@@ -104,8 +104,8 @@ This guide documents every configurable parameter in the Automated Proptosis Mea
 
 ---
 
-## Stage 7: `[classification]` — Clinical Ophthalmopathy Threshold
+## Stage 7: `[classification]` — Proptosis Threshold
 
 | Parameter | Default | Type & Valid Range | What It Does | Effect of Changing |
 |---|---|---|---|---|
-| `classification.diseased_threshold_mm` | `5.0` | `float` (finite) | Signed proptosis distance cutoff (mm) from the interzygomatic line to the posterior-most globe point (`mm_distance < threshold` → diseased). | Raising classifies milder proptosis as diseased; lowering requires more severe protrusion. |
+| `classification.proptosis_threshold_mm` | `5.0` | `float` (finite) | Signed distance cutoff (mm) from the interzygomatic line to the posterior-most globe point. Values below the cutoff are Proptosis Positive. | Raising the cutoff includes milder protrusion in the positive class. Lowering it requires more protrusion. |
