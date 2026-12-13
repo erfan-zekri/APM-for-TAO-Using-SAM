@@ -1,4 +1,4 @@
-"""Extract start-to-end DICOM examination date ranges for Healthy, Diseased, and All cohorts."""
+"""Extract DICOM examination date ranges by proptosis cohort and overall."""
 
 from __future__ import annotations
 
@@ -28,7 +28,8 @@ _PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 logger = logging.getLogger(__name__)
 
 DATE_TAG_PRIORITY: tuple[str, ...] = ("StudyDate", "AcquisitionDate", "SeriesDate")
-DEFAULT_COHORTS: tuple[str, ...] = ("Healthy", "Diseased")
+DEFAULT_COHORTS: tuple[str, ...] = ("Proptosis Negative", "Proptosis Positive")
+_LEGACY_COHORT_DIRS = {"Proptosis Negative": "Healthy", "Proptosis Positive": "Diseased"}
 DEFAULT_MIN_PLAUSIBLE_YEAR: int = 1990
 COHORT_SUMMARY_FILENAME: str = "cohort_date_ranges.csv"
 CASE_DATES_FILENAME: str = "case_dates.csv"
@@ -329,7 +330,7 @@ def extract_cohort_date_ranges(
     min_plausible_year: int = DEFAULT_MIN_PLAUSIBLE_YEAR,
     reference_today: date | None = None,
 ) -> ExtractionReport:
-    """Scan configured cohort directories and compute Healthy, Diseased, and All ranges."""
+    """Scan configured cohort directories and compute per-cohort and All ranges."""
     root = Path(root_path)
     if not root.exists() or not root.is_dir():
         raise FileNotFoundError(
@@ -342,7 +343,11 @@ def extract_cohort_date_ranges(
 
     for cohort_name in cohorts:
         cohort_dir = root / cohort_name
-        if not cohort_dir.exists() or not cohort_dir.is_dir():
+        if not cohort_dir.is_dir() and cohort_name in _LEGACY_COHORT_DIRS:
+            legacy_dir = root / _LEGACY_COHORT_DIRS[cohort_name]
+            if legacy_dir.is_dir():
+                cohort_dir = legacy_dir
+        if not cohort_dir.is_dir():
             logger.warning("Cohort directory not found: %s", cohort_dir)
             missing_cohort_dirs.append(cohort_name)
             cohort_summaries.append(summarize_cohort(cohort_name, []))
@@ -560,15 +565,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
     """Build CLI argument parser for cohort date-range extraction."""
     parser = argparse.ArgumentParser(
         description=(
-            "Extract start-to-end DICOM examination dates for Healthy, "
-            "Diseased, and All cohorts."
+            "Extract start-to-end DICOM examination dates for Proptosis Negative, "
+            "Proptosis Positive, and All cohorts."
         )
     )
     parser.add_argument(
         "--root-path",
         type=Path,
         default=None,
-        help="Dataset root containing Healthy/ and Diseased/ (defaults to ROOT_PATH)",
+        help="Dataset root containing the cohort directories (defaults to ROOT_PATH)",
     )
     parser.add_argument(
         "--output-dir",
@@ -583,7 +588,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--cohorts",
         nargs="+",
         default=list(DEFAULT_COHORTS),
-        help="Cohort subdirectory names to scan (default: Healthy Diseased)",
+        help='Cohort subdirectory names to scan (default: "Proptosis Negative" "Proptosis Positive")',
     )
     parser.add_argument(
         "--min-plausible-year",

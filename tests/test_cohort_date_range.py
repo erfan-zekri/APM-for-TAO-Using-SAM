@@ -166,7 +166,7 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
             root = Path(tmp)
 
             # Nested arbitrary filenames + uppercase .DCM + stray files
-            p1 = root / "Healthy" / "CASE_NESTED"
+            p1 = root / "Proptosis Negative" / "CASE_NESTED"
             write_synthetic_dicom(
                 p1 / "series_a" / "nested" / "slice_alpha.DCM",
                 study_date="20210301",
@@ -174,11 +174,9 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
             (p1 / "notes.txt").write_text("not dicom", encoding="utf-8")
             (p1 / ".DS_Store").write_bytes(b"\x00\x01")
 
-            # Stray file directly under Healthy/ should be ignored
-            (root / "Healthy" / "stray_readme.csv").write_text("x", encoding="utf-8")
+            (p1.parent / "stray_readme.csv").write_text("x", encoding="utf-8")
 
-            # Diseased case
-            p2 = root / "Diseased" / "CASE_DIS"
+            p2 = root / "Proptosis Positive" / "CASE_DIS"
             write_synthetic_dicom(p2 / "img_0007.dcm", study_date="20191215")
 
             # Extra non-cohort folder should be ignored by default
@@ -189,11 +187,11 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
 
             report = extract_cohort_date_ranges(root)
             summaries = {s.cohort: s for s in report.cohort_summaries}
-            self.assertEqual(list(summaries.keys()), ["Healthy", "Diseased", "All"])
-            self.assertEqual(summaries["Healthy"].total_cases, 1)
-            self.assertEqual(summaries["Healthy"].start_date, date(2021, 3, 1))
-            self.assertEqual(summaries["Diseased"].total_cases, 1)
-            self.assertEqual(summaries["Diseased"].start_date, date(2019, 12, 15))
+            self.assertEqual(list(summaries), ["Proptosis Negative", "Proptosis Positive", "All"])
+            self.assertEqual(summaries["Proptosis Negative"].total_cases, 1)
+            self.assertEqual(summaries["Proptosis Negative"].start_date, date(2021, 3, 1))
+            self.assertEqual(summaries["Proptosis Positive"].total_cases, 1)
+            self.assertEqual(summaries["Proptosis Positive"].start_date, date(2019, 12, 15))
             self.assertEqual(summaries["All"].total_cases, 2)
             self.assertEqual(summaries["All"].start_date, date(2019, 12, 15))
             self.assertEqual(summaries["All"].end_date, date(2021, 3, 1))
@@ -258,34 +256,36 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
                 )
 
             records = {(r.group, r.case): r for r in report.case_records}
-            self.assertEqual(records[("Healthy", "H_VALID")].status, CaseStatus.VALID)
+            negative = "Proptosis Negative"
+            positive = "Proptosis Positive"
+            self.assertEqual(records[(negative, "H_VALID")].status, CaseStatus.VALID)
             self.assertEqual(
-                records[("Healthy", "H_MULTI")].status, CaseStatus.MULTI_DATE
+                records[(negative, "H_MULTI")].status, CaseStatus.MULTI_DATE
             )
             self.assertEqual(
-                records[("Healthy", "H_MULTI")].all_dates,
+                records[(negative, "H_MULTI")].all_dates,
                 (date(2018, 1, 5), date(2024, 9, 20)),
             )
-            self.assertEqual(records[("Healthy", "H_EMPTY")].status, CaseStatus.EMPTY)
+            self.assertEqual(records[(negative, "H_EMPTY")].status, CaseStatus.EMPTY)
             self.assertEqual(
-                records[("Diseased", "D_UNREADABLE")].status, CaseStatus.UNREADABLE
+                records[(positive, "D_UNREADABLE")].status, CaseStatus.UNREADABLE
             )
-            self.assertEqual(records[("Diseased", "D_MIXED")].status, CaseStatus.VALID)
-            self.assertEqual(records[("Diseased", "D_MIXED")].dicom_files_found, 2)
-            self.assertEqual(records[("Diseased", "D_MIXED")].readable_dicom_files, 1)
-            self.assertIn("1 unreadable DICOM", records[("Diseased", "D_MIXED")].notes)
+            self.assertEqual(records[(positive, "D_MIXED")].status, CaseStatus.VALID)
+            self.assertEqual(records[(positive, "D_MIXED")].dicom_files_found, 2)
+            self.assertEqual(records[(positive, "D_MIXED")].readable_dicom_files, 1)
+            self.assertIn("1 unreadable DICOM", records[(positive, "D_MIXED")].notes)
             self.assertEqual(
-                records[("Diseased", "D_MISSING_DATE")].status,
+                records[(positive, "D_MISSING_DATE")].status,
                 CaseStatus.MISSING_DATE,
             )
-            susp_rec = records[("Diseased", "D_SUSPICIOUS")]
+            susp_rec = records[(positive, "D_SUSPICIOUS")]
             self.assertEqual(susp_rec.status, CaseStatus.VALID)
             self.assertTrue(susp_rec.suspicious_date)
             self.assertIn("1900-01-01", susp_rec.notes)
 
             summaries = {s.cohort: s for s in report.cohort_summaries}
-            healthy = summaries["Healthy"]
-            diseased = summaries["Diseased"]
+            healthy = summaries[negative]
+            diseased = summaries[positive]
             all_sum = summaries["All"]
 
             self.assertEqual(healthy.total_cases, 3)
@@ -325,19 +325,19 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
                 study_date="20230615",
             )
             report = extract_cohort_date_ranges(root)
-            self.assertEqual(report.missing_cohort_dirs, ["Diseased"])
+            self.assertEqual(report.missing_cohort_dirs, ["Proptosis Positive"])
 
             summaries = {s.cohort: s for s in report.cohort_summaries}
-            self.assertEqual(summaries["Healthy"].start_date, date(2023, 6, 15))
-            self.assertEqual(summaries["Healthy"].end_date, date(2023, 6, 15))
-            self.assertIsNone(summaries["Diseased"].start_date)
-            self.assertIsNone(summaries["Diseased"].end_date)
+            self.assertEqual(summaries["Proptosis Negative"].start_date, date(2023, 6, 15))
+            self.assertEqual(summaries["Proptosis Negative"].end_date, date(2023, 6, 15))
+            self.assertIsNone(summaries["Proptosis Positive"].start_date)
+            self.assertIsNone(summaries["Proptosis Positive"].end_date)
             self.assertEqual(summaries["All"].start_date, date(2023, 6, 15))
             self.assertEqual(summaries["All"].end_date, date(2023, 6, 15))
 
             summary_text = format_console_summary(report)
             self.assertIn("N/A", summary_text)
-            self.assertIn("Missing cohort directories: Diseased", summary_text)
+            self.assertIn("Missing cohort directories: Proptosis Positive", summary_text)
 
         # Zero valid dates across all cohorts
         with tempfile.TemporaryDirectory() as tmp:
@@ -346,7 +346,7 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
             (root / "Diseased" / "EMPTY_D").mkdir(parents=True)
             report = extract_cohort_date_ranges(root)
             summaries = {s.cohort: s for s in report.cohort_summaries}
-            for cohort_name in ("Healthy", "Diseased", "All"):
+            for cohort_name in ("Proptosis Negative", "Proptosis Positive", "All"):
                 self.assertIsNone(summaries[cohort_name].start_date)
                 self.assertIsNone(summaries[cohort_name].end_date)
                 self.assertEqual(summaries[cohort_name].valid_date_cases, 0)
@@ -358,14 +358,14 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
             out_dir = tmp_path / "out"
 
             write_synthetic_dicom(
-                data_root / "Healthy" / "PATIENT_A" / "1.dcm",
+                data_root / "Proptosis Negative" / "PATIENT_A" / "1.dcm",
                 study_date="20200114",
             )
             write_synthetic_dicom(
-                data_root / "Diseased" / "PATIENT_B" / "1.dcm",
+                data_root / "Proptosis Positive" / "PATIENT_B" / "1.dcm",
                 acquisition_date="20240210",
             )
-            (data_root / "Healthy" / "PATIENT_EMPTY").mkdir(parents=True)
+            (data_root / "Proptosis Negative" / "PATIENT_EMPTY").mkdir(parents=True)
 
             stdout_buf = io.StringIO()
             with (
@@ -384,8 +384,8 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
 
             self.assertEqual(exit_code, 0)
             console_out = stdout_buf.getvalue()
-            self.assertIn("Healthy", console_out)
-            self.assertIn("Diseased", console_out)
+            self.assertIn("Proptosis Negative", console_out)
+            self.assertIn("Proptosis Positive", console_out)
             self.assertIn("All", console_out)
             self.assertIn("2020-01-14", console_out)
             self.assertIn("2024-02-10", console_out)
@@ -400,7 +400,10 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
                 self.assertEqual(tuple(reader.fieldnames or ()), COHORT_SUMMARY_COLUMNS)
                 summary_rows = list(reader)
 
-            self.assertEqual([r["Cohort"] for r in summary_rows], ["Healthy", "Diseased", "All"])
+            self.assertEqual(
+                [r["Cohort"] for r in summary_rows],
+                ["Proptosis Negative", "Proptosis Positive", "All"],
+            )
             self.assertEqual(summary_rows[0]["Start Date"], "2020-01-14")
             self.assertEqual(summary_rows[0]["Total Cases"], "2")
             self.assertEqual(summary_rows[0]["Missing Date Cases"], "1")
@@ -420,9 +423,9 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
             self.assertEqual(
                 [(r["Group"], r["Case"]) for r in case_rows],
                 [
-                    ("Healthy", "PATIENT_A"),
-                    ("Healthy", "PATIENT_EMPTY"),
-                    ("Diseased", "PATIENT_B"),
+                    ("Proptosis Negative", "PATIENT_A"),
+                    ("Proptosis Negative", "PATIENT_EMPTY"),
+                    ("Proptosis Positive", "PATIENT_B"),
                 ],
             )
             self.assertEqual(case_rows[0]["Date Source"], "StudyDate")
@@ -491,10 +494,10 @@ class TestCohortDateRangeExtraction(unittest.TestCase):
             ) as handle:
                 rows = {r["Cohort"]: r for r in csv.DictReader(handle)}
 
-            self.assertEqual(rows["Healthy"]["Total Cases"], "2")
-            self.assertEqual(rows["Healthy"]["Start Date"], "2020-03-01")
-            self.assertEqual(rows["Healthy"]["End Date"], "2023-11-11")
-            self.assertEqual(rows["Diseased"]["Total Cases"], "1")
+            self.assertEqual(rows["Proptosis Negative"]["Total Cases"], "2")
+            self.assertEqual(rows["Proptosis Negative"]["Start Date"], "2020-03-01")
+            self.assertEqual(rows["Proptosis Negative"]["End Date"], "2023-11-11")
+            self.assertEqual(rows["Proptosis Positive"]["Total Cases"], "1")
             self.assertEqual(rows["All"]["Total Cases"], "3")
 
 
