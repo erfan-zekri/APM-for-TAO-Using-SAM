@@ -1,4 +1,4 @@
-# Automated Proptosis Measurement for Thyroid-Associated Ophthalmopathy Using Segment Anything Model
+# Automated Proptosis Measurement for Thyroid Eye Disease Using Segment Anything Model
 
 ## Visual Abstract
 
@@ -8,7 +8,7 @@
 
 ## Overview
 
-This repository presents an automated framework for quantitative proptosis measurement in patients with Thyroid-Associated Ophthalmopathy (TAO) using a segmentation pipeline based on the Segment Anything Model (SAM).
+This repository presents an automated framework for quantitative proptosis measurement in patients with thyroid eye disease (TED) using a segmentation pipeline based on the Segment Anything Model (SAM).
 
 The system processes orbital DICOM images, performs anatomical segmentation, and computes objective proptosis measurements in a fully automated manner.
 
@@ -202,13 +202,15 @@ CONFIG_PATH=my_run.toml python3 src/main.py
 
 When `run.save_results = true`, outputs and `effective_config.toml` are saved together inside a timestamped subfolder under `RESULTS_PATH` (e.g., `results/run_20261202_003000/`).
 
+Prediction CSVs report `Left Eye Proptosis Positive` and `Right Eye Proptosis Positive` as `True` or `False`. The evaluation script also reads older CSVs with the `Eye Ophthalmopathy` columns. The threshold is configured with `classification.proptosis_threshold_mm`. Existing TOML files may still use `classification.diseased_threshold_mm`.
+
 # Data Structure
 
 The input data is organized in the following tree structure:
 
 ```
 Data/
-├── Healthy/
+├── Proptosis Negative/
 │   ├── Patient1/
 │   │   ├── file1.dcm
 │   │   ├── file2.dcm
@@ -218,7 +220,7 @@ Data/
 │   │   ├── file2.dcm
 │   │   └── ...
 │   └── ...
-└── Diseased/
+└── Proptosis Positive/
     ├── Patient1/
     │   ├── file1.dcm
     │   ├── file2.dcm
@@ -233,9 +235,11 @@ Data/
 In this structure:
 
 - `Data` is the main directory.
-- Inside `Data`, there are two subdirectories: `Healthy` and `Diseased`.
+- Inside `Data`, there are two subdirectories named `Proptosis Negative` and `Proptosis Positive`.
 - Each of these subdirectories contains directories named after patients (e.g., `Patient1`, `Patient2`, etc.).
 - Inside each patient directory, there are `.dcm` files related to that patient.
+
+For an existing dataset, rename `Healthy` to `Proptosis Negative` and `Diseased` to `Proptosis Positive` to use the new names in pipeline output paths. The date-range script recognizes the old directory names when the new ones are absent and reports the new labels by default.
 
 # Generate a Personal Access Token
 

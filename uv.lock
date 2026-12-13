@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "apm-for-tao-using-sam"
+name = "apm-for-ted-using-sam"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

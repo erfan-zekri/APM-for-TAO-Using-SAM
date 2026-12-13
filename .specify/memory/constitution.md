@@ -11,7 +11,7 @@ Sync Impact Report
 - Removed sections: None
 - Follow-up TODOs: None
 -->
-# APM-for-TAO-Using-SAM Constitution
+# APM-for-TED-Using-SAM Constitution
 
 ## Core Principles
 
@@ -31,11 +31,11 @@ Sync Impact Report
   connected component, and enforce a minimum circularity threshold (`circle_score >= 0.8`).
 - Proptosis distance MUST be computed as a signed Euclidean distance in both millimeters
   and pixels from the interzygomatic line to the posterior-most ("far-low") globe point,
-  classifying ophthalmopathy against a configurable clinical threshold
-  (`DISEASED_THRESHOLD`, default 5 mm).
+  classifying proptosis against a configurable threshold
+  (`classification.proptosis_threshold_mm`, default 5 mm).
 
-**Rationale**: Clinical trustworthiness in Thyroid-Associated Ophthalmopathy (TAO)
-diagnosis depends on reproducible anatomical landmarks, calibrated physical unit accuracy,
+**Rationale**: Reliable proptosis measurement in thyroid eye disease (TED)
+depends on reproducible anatomical landmarks, calibrated physical unit accuracy,
 and protection against off-axis slices or fragmented segmentation masks.
 
 ### II. Modular Domain-Driven Pipeline Architecture
@@ -87,7 +87,7 @@ cloud and local environments without modifying source code.
 
 ### V. Quantitative Evaluation, Visual Auditability & Fault-Tolerant Observability
 - Every processed case when `SAVE_RESULTS=1` MUST produce both structured quantitative
-  outputs (`{group_type}.csv` with bilateral pixel/mm distances and ophthalmopathy flags,
+  outputs (`{group_type}.csv` with bilateral pixel/mm distances and proptosis flags,
   plus per-case `metadata.txt` logging `circle_score` values) and visual audit artifacts
   (`Left_{idx}.png`, `Right_{idx}.png` overlaying the bone image, interzygomatic line,
   Hough circle prompt, SAM mask, and posterior globe point).
@@ -100,7 +100,7 @@ cloud and local environments without modifying source code.
   MUST be logged with diagnostic context without aborting the remaining cohort run.
 
 **Rationale**: Medical AI systems require transparent visual evidence for clinician review
-and rigorous quantitative regression tracking across healthy and diseased cohorts.
+and rigorous quantitative regression tracking across Proptosis Negative and Proptosis Positive cohorts.
 
 ## Technical Stack & Clinical Data Constraints
 
@@ -108,7 +108,7 @@ and rigorous quantitative regression tracking across healthy and diseased cohort
   Segment Anything (`segment-anything`, `vit_h` checkpoint), SimpleITK, pydicom, OpenCV
   (`opencv-python`), NumPy, Pandas, scikit-learn, Matplotlib, and psutil.
 - **Input Data Contract**: Input datasets MUST follow the
-  `Data/{Healthy|Diseased}/{PatientCase}/*.dcm` directory hierarchy containing orbital CT
+  `Data/{Proptosis Negative|Proptosis Positive}/{PatientCase}/*.dcm` directory hierarchy containing orbital CT
   DICOM slices with valid `PixelSpacing` and `ImageOrientationPatient` tags.
 - **Patient Privacy & Licensing**: Patient DICOM files and raw clinical ground-truth
   spreadsheets containing protected health information MUST NOT be committed to version
@@ -122,7 +122,7 @@ and rigorous quantitative regression tracking across healthy and diseased cohort
   type annotations on public classes and methods.
 - **Clinical Regression Gate**: Any modification to CT windowing, thresholding, landmark
   contour detection, circle detection, or SAM prompting MUST be benchmarked via
-  `scripts/evaluate.py` across both `Diseased` and `Healthy` cohorts to verify no
+  `scripts/evaluate.py` across both Proptosis Positive and Proptosis Negative cohorts to verify no
   unintended degradation in False Positives, False Negatives, MAE/RMSE, or `None` ratio
   slices.
 - **Resource Lifecycle Gate**: Modifications to `Case`, `Slice`, or `Eye` processing loops
