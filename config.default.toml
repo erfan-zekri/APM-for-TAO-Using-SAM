@@ -14,7 +14,7 @@
 
 # Stage 1: Batch Execution & Run Controls
 [run]
-apply_correction = false  # Enable 3D head-tilt rotation correction before slice selection
+apply_correction = true  # Enable 3D head-tilt rotation correction before slice selection
 save_corrected = false    # Save rotation-corrected volume as rotation_corrected.nii
 save_results = false      # Save CSVs, audit PNGs, metadata, and effective_config.toml per run
 case_filters = []         # Restrict run to specific patient case names (empty = all cases)
@@ -59,7 +59,7 @@ zygomatic_tip_tolerance = 25      # Horizontal window (px) to refine zygomatic t
 symmetry_ratio_min = 0.8          # Minimum left/right landmark leg length ratio (> 0)
 symmetry_ratio_max = 1.2          # Maximum left/right landmark leg length ratio (> min)
 triangle_area_ratio_min = 1.2     # Minimum regular-to-Canny triangle area ratio (> 0)
-acceptable_bad_slices_in_streak = 0  # Consecutive bad slices tolerated in green streak
+acceptable_bad_slices_in_streak = 1  # Consecutive bad slices tolerated in green streak
 
 # Stage 5: Eye-Region Cropping & Hough Circle Detection
 [circle_detection]
