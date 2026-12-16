@@ -16,7 +16,7 @@ This guide documents every configurable parameter in the Automated Proptosis Mea
 
 | Parameter | Default | Type & Valid Range | What It Does | Effect of Changing |
 |---|---|---|---|---|
-| `run.apply_correction` | `false` | `bool` (`true`/`false`) | Enables 3D head-tilt rotation registration against `CORRECTION_SOURCE_PATH` before slice selection. | `true` aligns tilted heads (slower, requires `CORRECTION_SOURCE_PATH`); `false` uses raw DICOM slices. |
+| `run.apply_correction` | `true` | `bool` (`true`/`false`) | Enables 3D head-tilt rotation registration against `CORRECTION_SOURCE_PATH` before slice selection. | `true` aligns tilted heads (slower, requires `CORRECTION_SOURCE_PATH`); `false` uses raw DICOM slices. |
 | `run.save_corrected` | `false` | `bool` | Writes the rotation-corrected 3D volume as `rotation_corrected.nii` inside each patient folder. | `true` aids visual debugging of registration at the cost of extra disk usage. |
 | `run.save_results` | `false` | `bool` | Creates a timestamped run folder under `RESULTS_PATH` and saves CSVs, `metadata.txt`, audit PNGs, and `effective_config.toml`. | `true` persists full outputs; `false` runs inference without writing result artifacts. |
 | `run.case_filters` | `[]` | `list[str]` (non-empty strings) | Restricts processing to the listed patient directory names. | Non-empty list runs only those cases; `[]` processes all cases. |
@@ -73,7 +73,7 @@ This guide documents every configurable parameter in the Automated Proptosis Mea
 | `slice_filtering.symmetry_ratio_min` | `0.8` | `float` (`> 0.0`, `< symmetry_ratio_max`) | Minimum acceptable left-to-right landmark leg length ratio for a symmetric ("green") slice. | Raising tightens symmetry requirement (fewer, straighter slices). |
 | `slice_filtering.symmetry_ratio_max` | `1.2` | `float` (`> symmetry_ratio_min`) | Maximum acceptable left-to-right landmark leg length ratio for a symmetric slice. | Lowering tightens symmetry requirement; widening tolerates mild head tilt. |
 | `slice_filtering.triangle_area_ratio_min` | `1.2` | `float` (`> 0.0`) | Minimum ratio of regular-threshold landmark triangle area to Canny triangle area. | Raising filters out slices where Canny and regular landmarks collapse together. |
-| `slice_filtering.acceptable_bad_slices_in_streak` | `0` | `int` (`>= 0`) | Number of consecutive non-green slices tolerated inside the longest green slice sequence. | `0` requires strictly contiguous green slices; `>= 1` bridges isolated noisy slices. |
+| `slice_filtering.acceptable_bad_slices_in_streak` | `1` | `int` (`>= 0`) | Number of consecutive non-green slices tolerated inside the longest green slice sequence. | `0` requires strictly contiguous green slices; `>= 1` bridges isolated noisy slices. |
 
 ---
 

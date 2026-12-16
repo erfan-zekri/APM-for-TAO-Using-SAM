@@ -34,7 +34,7 @@ class EnvironmentPaths:
 class RunSectionConfig:
     """Batch execution controls and case selection settings."""
 
-    apply_correction: bool = False
+    apply_correction: bool = True
     save_corrected: bool = False
     save_results: bool = False
     case_filters: list[str] = field(default_factory=list)
@@ -229,7 +229,7 @@ class SliceFilteringConfig:
     symmetry_ratio_min: float = 0.8
     symmetry_ratio_max: float = 1.2
     triangle_area_ratio_min: float = 1.2
-    acceptable_bad_slices_in_streak: int = 0
+    acceptable_bad_slices_in_streak: int = 1
 
     def validate(self) -> None:
         if not (

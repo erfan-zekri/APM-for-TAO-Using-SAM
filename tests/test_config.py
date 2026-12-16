@@ -50,7 +50,8 @@ class TestRunConfiguration(unittest.TestCase):
             self.assertEqual(cfg.circle_detection.hough_min_radius, 15)
             self.assertEqual(cfg.circle_detection.hough_max_radius, 45)
             # Omitted fields inherit baseline defaults
-            self.assertFalse(cfg.run.apply_correction)
+            self.assertTrue(cfg.run.apply_correction)
+            self.assertEqual(cfg.slice_filtering.acceptable_bad_slices_in_streak, 1)
             self.assertEqual(cfg.preprocessing.window_width, 400.0)
             self.assertEqual(cfg.classification.proptosis_threshold_mm, 5.0)
 
@@ -90,7 +91,7 @@ class TestRunConfiguration(unittest.TestCase):
                 "ROOT_PATH": str(root_dir),
                 "MODEL_PATH": str(model_file),
                 "RESULTS_PATH": str(tmp_path / "out"),
-                "APPLY_CORRECTION": "1",
+                "APPLY_CORRECTION": "0",
                 "DISEASED_THRESHOLD": "9",
             }
             with self.assertLogs(level="WARNING") as logs:
@@ -107,7 +108,7 @@ class TestRunConfiguration(unittest.TestCase):
 
         # Verify legacy vars in env do not affect RunConfig
         cfg = load_run_config(PROJECT_ROOT / DEFAULT_CONFIG_FILENAME)
-        self.assertFalse(cfg.run.apply_correction)
+        self.assertTrue(cfg.run.apply_correction)
         self.assertEqual(cfg.classification.proptosis_threshold_mm, 5.0)
         self.assertEqual(len(LEGACY_ENV_VARS), 8)
 

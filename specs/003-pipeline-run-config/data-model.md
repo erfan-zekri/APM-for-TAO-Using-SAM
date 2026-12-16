@@ -31,13 +31,13 @@ CLI --config / CONFIG_PATH / config.default.toml ─┴──▶ RunConfig (7 st
 
 ## 3. `RunConfig` (39 Parameters across 7 Stage Sections)
 
-All defaults below match the pre-change pipeline baseline 1:1.
+The defaults below match the shipped pipeline configuration.
 
 ### 3.1 `[run]` — `RunSectionConfig` (7 fields)
 
 | Field | Type | Default | Validation Rules |
 |---|---|---|---|
-| `apply_correction` | `bool` | `False` | Must be `bool` |
+| `apply_correction` | `bool` | `True` | Must be `bool` |
 | `save_corrected` | `bool` | `False` | Must be `bool` |
 | `save_results` | `bool` | `False` | Must be `bool` |
 | `case_filters` | `list[str]` | `[]` | List of non-empty strings |
@@ -88,7 +88,7 @@ All defaults below match the pre-change pipeline baseline 1:1.
 | `symmetry_ratio_min` | `float` | `0.8` | `> 0.0`; `< symmetry_ratio_max` |
 | `symmetry_ratio_max` | `float` | `1.2` | `> symmetry_ratio_min` |
 | `triangle_area_ratio_min` | `float` | `1.2` | `> 0.0` |
-| `acceptable_bad_slices_in_streak` | `int` | `0` | Integer `>= 0` |
+| `acceptable_bad_slices_in_streak` | `int` | `1` | Integer `>= 0` |
 
 ### 3.5 `[circle_detection]` — `CircleDetectionConfig` (10 fields)
 
