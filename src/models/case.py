@@ -10,12 +10,11 @@ from tqdm import tqdm
 from matplotlib import pyplot as plt
 import numpy as np
 
+from config.schema import RunConfig
 from models.eye import Eye, EyeSide
-from models.slice import Slice
 from models.rotation_correction import RotationCorrection
-from utils.dicom_utils import get_largest_dicom_series, convert_to_uint8
-
-TOP_K_EYES = int(os.getenv("TOP_K_EYES", "1"))
+from models.slice import Slice
+from utils.dicom_utils import convert_to_uint8, get_largest_dicom_series
 
 
 class Case:
@@ -25,7 +24,9 @@ class Case:
         group_name: str,
         name: str,
         rotation_correction: Union[RotationCorrection, None] = None,
+        config: RunConfig | None = None,
     ) -> None:
+        self.config: RunConfig = config or RunConfig()
         self.path: str = path
         self.all_slices_path = self._get_all_image_paths()
         self.group_name = group_name
@@ -33,6 +34,7 @@ class Case:
         self.slices: list[Slice] = self._load_all_slices()
         self.pixel_spacing = self._get_pixel_spacing()
         self.rotation_correction = rotation_correction
+        self.selected_slice_numbers: Union[list[int], None] = []
 
     def __del__(self):
         # Best-effort cleanup on garbage collection. Avoid raising exceptions here.
@@ -58,7 +60,18 @@ class Case:
         return self.slices[0].dc.PixelSpacing
 
     def _load_all_slices(self):
-        slices = [Slice(path) for path in tqdm(self.all_slices_path)]
+        slices = [
+            Slice(
+                path,
+                preprocessing_config=self.config.preprocessing,
+                slice_filtering_config=self.config.slice_filtering,
+                circle_detection_config=self.config.circle_detection,
+                segmentation_config=self.config.segmentation,
+                classification_config=self.config.classification,
+                apply_correction=self.config.run.apply_correction,
+            )
+            for path in tqdm(self.all_slices_path)
+        ]
 
         # Group by (Patient ID, Series Number, View)
         groups = defaultdict(list)
@@ -106,7 +119,9 @@ class Case:
         current_length = 0
         current_start = None
         bad_count = 0
-        num_of_acceptable_bad = 0  # tolerate one bad slice in a streak
+        num_of_acceptable_bad = (
+            self.config.slice_filtering.acceptable_bad_slices_in_streak
+        )
 
         for i, slice in enumerate(slices):
             if slice.ratio is None or not np.isfinite(slice.ratio):
@@ -146,7 +161,7 @@ class Case:
         if self.rotation_correction:
             best_raw_series, best_series_file_names = self.rotation_correction.correct(
                 patient_img_path=self.path,
-                save=bool(int(os.getenv("SAVE_CORRECTED", 0))),
+                save=self.config.run.save_corrected,
             )
         else:
             _, best_raw_series, best_series_file_names = get_largest_dicom_series(
@@ -195,13 +210,23 @@ class Case:
             logging.warning("No green images to display.")
             raise ValueError("No green images to display.")
 
+        self.selected_slice_numbers = [
+            int(slice.instance_number) for slice in selected_slices
+        ]
+
         slides_count = len(selected_slices)
         all_eyes = []
         for slice in tqdm(
             selected_slices, desc="Processing Slices", total=slides_count
         ):
             try:
-                eyes = slice.process(400, 20, self.pixel_spacing, show, self.group_name)
+                eyes = slice.process(
+                    self.config.preprocessing.window_width,
+                    self.config.preprocessing.window_level,
+                    self.pixel_spacing,
+                    show,
+                    self.group_name,
+                )
                 all_eyes.extend(eyes)
                 if show:
                     plt.waitforbuttonpress()
@@ -209,11 +234,12 @@ class Case:
             except Exception as e:
                 logging.error(f"Failed to process slide: {e}")
 
+        top_k = self.config.run.top_k_eyes
         left_eyes_sorted = self._top_k_eyes_sorted_by_area(
-            all_eyes, EyeSide.LEFT, TOP_K_EYES
+            all_eyes, EyeSide.LEFT, top_k
         )
         right_eyes_sorted = self._top_k_eyes_sorted_by_area(
-            all_eyes, EyeSide.RIGHT, TOP_K_EYES
+            all_eyes, EyeSide.RIGHT, top_k
         )
 
         for e in all_eyes:
@@ -250,8 +276,21 @@ class Case:
         )
         metadata_file.parent.mkdir(parents=True, exist_ok=True)
 
-        # Left Eye
-        metadata_file.write_text("LEFT EYE\n")
+        selected_slices_str = (
+            ", ".join(str(s) for s in self.selected_slice_numbers)
+            if self.selected_slice_numbers
+            else ""
+        )
+        metadata_lines = [f"SELECTED SLICES: {selected_slices_str}\n\nLEFT EYE\n"]
+
+        best_left_slice = (
+            left_eyes_sorted[best_left_eye_idx].slice_number
+            if best_left_eye_idx is not None
+            and 0 <= best_left_eye_idx < len(left_eyes_sorted)
+            and left_eyes_sorted[best_left_eye_idx].slice_number is not None
+            else "None"
+        )
+        metadata_lines.append(f"Best Slice: {best_left_slice}\n")
 
         left_eye_result_path = ""
         for idx, e in enumerate(left_eyes_sorted):
@@ -262,9 +301,7 @@ class Case:
                 f"Left_{idx}.png",
             )
             e.save_image(eye_result_path)
-            metadata_file.write_text(
-                metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
-            )
+            metadata_lines.append(f"{idx} (Slice {e.slice_number}): {e.circle_score}\n")
 
             if idx == best_left_eye_idx:  # Best left eye
                 left_eye_result_path = eye_result_path
@@ -273,7 +310,15 @@ class Case:
             del e
 
         # Right Eye
-        metadata_file.write_text(metadata_file.read_text() + "\nRIGHT EYE\n")
+        metadata_lines.append("\nRIGHT EYE\n")
+        best_right_slice = (
+            right_eyes_sorted[best_right_eye_idx].slice_number
+            if best_right_eye_idx is not None
+            and 0 <= best_right_eye_idx < len(right_eyes_sorted)
+            and right_eyes_sorted[best_right_eye_idx].slice_number is not None
+            else "None"
+        )
+        metadata_lines.append(f"Best Slice: {best_right_slice}\n")
 
         right_eye_result_path = ""
         for idx, e in enumerate(right_eyes_sorted):
@@ -284,15 +329,15 @@ class Case:
                 f"Right_{idx}.png",
             )
             e.save_image(eye_result_path)
-            metadata_file.write_text(
-                metadata_file.read_text() + f"{idx}: {e.circle_score}\n"
-            )
+            metadata_lines.append(f"{idx} (Slice {e.slice_number}): {e.circle_score}\n")
 
             if idx == best_right_eye_idx:  # Best right eye
                 right_eye_result_path = eye_result_path
 
             e.close()
             del e
+
+        metadata_file.write_text("".join(metadata_lines))
 
         return (
             left_eye_result_path,
@@ -320,16 +365,31 @@ class Case:
             "best_right_eye_pixel_distance": best_right_eye.pixel_distance
             if best_right_eye
             else "",
-            "best_left_eye_is_diseased": (
-                "True" if best_left_eye.is_diseased else "False"
+            "best_left_eye_is_proptosis_positive": (
+                "True" if best_left_eye.is_proptosis_positive else "False"
             )
             if best_left_eye
             else "",
-            "best_right_eye_is_diseased": (
-                "True" if best_right_eye.is_diseased else "False"
+            "best_right_eye_is_proptosis_positive": (
+                "True" if best_right_eye.is_proptosis_positive else "False"
             )
             if best_right_eye
             else "",
+            "best_left_eye_slice_number": (
+                best_left_eye.slice_number
+                if best_left_eye and best_left_eye.slice_number is not None
+                else ""
+            ),
+            "best_right_eye_slice_number": (
+                best_right_eye.slice_number
+                if best_right_eye and best_right_eye.slice_number is not None
+                else ""
+            ),
+            "selected_slices": (
+                ", ".join(str(s) for s in self.selected_slice_numbers)
+                if self.selected_slice_numbers
+                else ""
+            ),
         }
 
     def close(self):
@@ -364,6 +424,7 @@ class Case:
             self.group_name = None
             self.name = None
             self.path = None
+            self.selected_slice_numbers = None
         finally:
             # Hint to GC (optional)
             try:

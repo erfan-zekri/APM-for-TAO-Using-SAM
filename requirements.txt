@@ -14,3 +14,4 @@ git+https://github.com/facebookresearch/segment-anything.git
 torch==2.8.0+cu129
 torchvision==0.23.0+cu129
 psutil==7.1.0
+python-dotenv>=1.0.0

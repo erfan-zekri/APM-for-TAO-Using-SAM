@@ -1,4 +1,4 @@
-# Automated Proptosis Measurement for Thyroid-Associated Ophthalmopathy Using Segment Anything Model
+# Automated Proptosis Measurement in Thyroid Eye Disease Using the Segment Anything Model
 
 ## Visual Abstract
 
@@ -8,7 +8,7 @@
 
 ## Overview
 
-This repository presents an automated framework for quantitative proptosis measurement in patients with Thyroid-Associated Ophthalmopathy (TAO) using a segmentation pipeline based on the Segment Anything Model (SAM).
+This repository presents an automated framework for quantitative proptosis measurement in patients with thyroid eye disease (TED) using a segmentation pipeline based on the Segment Anything Model (SAM).
 
 The system processes orbital DICOM images, performs anatomical segmentation, and computes objective proptosis measurements in a fully automated manner.
 
@@ -174,17 +174,35 @@ Download model checkpoint from this [link](https://dl.fbaipublicfiles.com/segmen
 
 Add your data like this [Data Structure](#data-structure).
 
-## 3.9 Step 8 — Set Environment Variables
+## 3.9 Step 8 — Set Environment Variables & Run Configuration
 
-Create `.env` file and set `.env.example` variables in `.env` file with your preffered values.
+1. **Machine-specific paths (`.env`)**: Copy `.env.example` to `.env` and set your local paths (`ROOT_PATH`, `MODEL_PATH`, `RESULTS_PATH`, and `CORRECTION_SOURCE_PATH` if rotation correction is enabled).
+2. **Run & algorithmic parameters (`config.default.toml`)**: All pipeline toggles, thresholds, and algorithmic parameters live in [`config.default.toml`](config.default.toml). To customize a run without modifying defaults, copy `config.default.toml` to a new file (e.g., `my_run.toml`), override only the fields you need, and pass it via `--config` or `CONFIG_PATH`.
+3. **Parameter reference**: See the full [**Pipeline Parameter Reference Guide**](docs/parameters.md) for what every parameter does, its default value, valid range, and tuning effect.
 
 ## 3.10 Step 9 — Run
 
-Run your test with:
+Run with default settings:
 
 ```bash
-python3 main.py
+python3 src/main.py
 ```
+
+Or run with a custom configuration file:
+
+```bash
+python3 src/main.py --config my_run.toml
+```
+
+Or select the configuration via environment variable:
+
+```bash
+CONFIG_PATH=my_run.toml python3 src/main.py
+```
+
+When `run.save_results = true`, outputs and `effective_config.toml` are saved together inside a timestamped subfolder under `RESULTS_PATH` (e.g., `results/run_20261202_003000/`).
+
+Prediction CSVs report `Left Eye Proptosis Positive` and `Right Eye Proptosis Positive` as `True` or `False`. The evaluation script also reads older CSVs with the `Eye Ophthalmopathy` columns. The threshold is configured with `classification.proptosis_threshold_mm`. Existing TOML files may still use `classification.diseased_threshold_mm`.
 
 # Data Structure
 
@@ -192,7 +210,7 @@ The input data is organized in the following tree structure:
 
 ```
 Data/
-├── Healthy/
+├── Proptosis Negative/
 │   ├── Patient1/
 │   │   ├── file1.dcm
 │   │   ├── file2.dcm
@@ -202,7 +220,7 @@ Data/
 │   │   ├── file2.dcm
 │   │   └── ...
 │   └── ...
-└── Diseased/
+└── Proptosis Positive/
     ├── Patient1/
     │   ├── file1.dcm
     │   ├── file2.dcm
@@ -217,9 +235,11 @@ Data/
 In this structure:
 
 - `Data` is the main directory.
-- Inside `Data`, there are two subdirectories: `Healthy` and `Diseased`.
+- Inside `Data`, there are two subdirectories named `Proptosis Negative` and `Proptosis Positive`.
 - Each of these subdirectories contains directories named after patients (e.g., `Patient1`, `Patient2`, etc.).
 - Inside each patient directory, there are `.dcm` files related to that patient.
+
+For an existing dataset, rename `Healthy` to `Proptosis Negative` and `Diseased` to `Proptosis Positive` to use the new names in pipeline output paths. The date-range script recognizes the old directory names when the new ones are absent and reports the new labels by default.
 
 # Generate a Personal Access Token
 

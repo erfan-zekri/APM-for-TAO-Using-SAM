@@ -8,9 +8,8 @@ import numpy as np
 import cv2
 
 from common.functions import calculate_circle_score
+from config.schema import ClassificationConfig, SegmentationConfig
 from models.circle import Circle
-
-DISEASED_THRESHOLD = int(os.getenv("DISEASED_THRESHOLD", "5"))
 
 
 class FarLowPointSide(Enum):
@@ -25,12 +24,24 @@ class EyeSide(Enum):
 
 
 class Eye:
-    def __init__(self, circle: Circle, masks, confidences, eye_side: EyeSide) -> None:
-        self.CIRCLE_THRESHOLD = 0.8
+    def __init__(
+        self,
+        circle: Circle,
+        masks,
+        confidences,
+        eye_side: EyeSide,
+        slice_number: int | None = None,
+        segmentation_config: SegmentationConfig | None = None,
+        classification_config: ClassificationConfig | None = None,
+    ) -> None:
+        self.segmentation_config = segmentation_config or SegmentationConfig()
+        self.classification_config = classification_config or ClassificationConfig()
+        self.CIRCLE_THRESHOLD = self.segmentation_config.circle_score_threshold
 
         self.circle: Circle = circle
         self.confidences = confidences
         self.eye_side = eye_side
+        self.slice_number = slice_number
 
         self.title = "Right" if eye_side == EyeSide.RIGHT else "Left"
         self.mask = self._best_mask(masks)
@@ -273,16 +284,17 @@ class Eye:
         )
 
     @property
-    def is_diseased(self) -> bool:
+    def is_proptosis_positive(self) -> bool:
         if self.mm_distance is None:
             raise ValueError("mm_distance is not calculated yet.")
-        return self.mm_distance < DISEASED_THRESHOLD
+        return self.mm_distance < self.classification_config.proptosis_threshold_mm
 
     def close(self):
         """Release large arrays and references to help GC."""
         self.circle = None
         self.confidences = None
         self.eye_side = None
+        self.slice_number = None
         self.title = None
         self.mask = None
         self.mask_area = None
