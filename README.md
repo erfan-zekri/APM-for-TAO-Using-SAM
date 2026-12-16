@@ -1,4 +1,4 @@
-# Automated Proptosis Measurement for Thyroid Eye Disease Using Segment Anything Model
+# Automated Proptosis Measurement in Thyroid Eye Disease Using the Segment Anything Model
 
 ## Visual Abstract
 

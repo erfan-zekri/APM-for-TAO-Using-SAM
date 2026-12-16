@@ -47,7 +47,10 @@ def mem_snapshot(note=""):
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Automated Proptosis Measurement for Thyroid Eye Disease (TED) Using SAM"
+        description=(
+            "Automated Proptosis Measurement in Thyroid Eye Disease "
+            "Using the Segment Anything Model"
+        )
     )
     parser.add_argument(
         "--config",
