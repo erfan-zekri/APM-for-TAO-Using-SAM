@@ -2,7 +2,7 @@
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-01
-**Feature**: [spec.md](file:///home/erfan/Research/Ophtalmopathy/code/APM-for-TAO-Using-SAM/specs/003-pipeline-run-config/spec.md)
+**Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
